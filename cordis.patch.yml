@@ -1,0 +1,3 @@
+- insert:
+    - id: auto-git
+      name: '@osman3n/dsh-auto-git'
