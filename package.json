@@ -3,6 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "description": "Valuable-change auto-commit and multi-target Git push for DeepSeek Harness, outside the main conversation.",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "git",
+    "auto-commit",
+    "git-push"
+  ],
+  "homepage": "https://github.com/osman3n/dsh-auto-git#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/osman3n/dsh-auto-git.git"
+  },
+  "bugs": {
+    "url": "https://github.com/osman3n/dsh-auto-git/issues"
+  },
   "type": "module",
   "engines": {
     "dsh": ">=0.2.3"
@@ -17,7 +32,9 @@
     "client.js",
     "cordis.patch.yml",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "assets",
+    "screenshots.json"
   ],
   "scripts": {
     "build": "node scripts/build.mjs",
