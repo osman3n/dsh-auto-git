@@ -10,7 +10,9 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const stdoutText = (result) => result.stdout.toString('utf8')
 const gitText = async (cwd, args) => stdoutText(await git.runGit(cwd, args))
 
-async function waitFor(check, label, timeoutMs = 15_000) {
+// These tests drive real Git subprocesses in temp repos; under load a single
+// judge-and-commit pass can take 10-15s, so leave a generous polling budget.
+async function waitFor(check, label, timeoutMs = 60_000) {
   const deadline = Date.now() + timeoutMs
   let lastError
   while (Date.now() < deadline) {

@@ -116,6 +116,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     loading: "Loading Auto Git\u2026",
     refreshing: "Refreshing\u2026",
     refresh: "Refresh",
+    fetch: "Fetch",
+    fetching: "Fetching\u2026",
     retry: "Retry",
     dismiss: "Dismiss",
     confirm: "Confirm",
@@ -236,7 +238,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
     modelMissingNotice: "No Auto Git model is selected. Choose one below to let valuable-change commits run.",
     modelUnavailableNotice: "The selected model is no longer available. Choose another.",
     modelNoModelsTitle: "No configured models are available",
-    modelNoModelsBody: "Auto Git uses models already configured in DSH. Add or enable a provider/model in DSH settings, then refresh this tab. Auto Git never adds a provider or API key.",
+    modelNoModelsBody: "Auto Git uses models already configured in DSH. Add or enable a provider/model in DSH settings, then choose Fetch. Auto Git never adds a provider or API key.",
+    modelFetchAria: "Fetch available models",
+    modelFetchHint: "Re-fetch the model list from your configured DSH providers.",
     modelSaved: "Judgment model saved.",
     modelAutoCommitOn: "Model saved and auto-commit enabled for this project.",
     modelOffHint: "Auto-commit will stay off for this project until you enable it in Overview.",
@@ -375,6 +379,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickBranchHint: "Switches your local branch.",
     quickLoadingBranches: "Loading branches\u2026",
     quickNoBranches: "No local branches",
+    branchFetchAria: "Fetch local branches",
+    branchFetchHint: "Re-read local branches from disk.",
     quickAccountsTitle: "Git accounts",
     quickAccountsEmpty: "No accounts yet.",
     accountSelectHint: "Tick the accounts Auto Git may use for this project. Only ticked accounts receive automatic pushes and appear when adding a repository.",
@@ -450,6 +456,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     loading: "\u6B63\u5728\u52A0\u8F7D Auto Git\u2026",
     refreshing: "\u6B63\u5728\u5237\u65B0\u2026",
     refresh: "\u5237\u65B0",
+    fetch: "\u83B7\u53D6",
+    fetching: "\u83B7\u53D6\u4E2D\u2026",
     retry: "\u91CD\u8BD5",
     dismiss: "\u5173\u95ED",
     confirm: "\u786E\u8BA4",
@@ -570,7 +578,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
     modelMissingNotice: "\u5C1A\u672A\u9009\u62E9 Auto Git \u5224\u65AD\u6A21\u578B\u3002\u8BF7\u5728\u4E0B\u65B9\u9009\u62E9\uFF0C\u624D\u80FD\u8FDB\u884C\u6709\u4EF7\u503C\u7684\u81EA\u52A8\u63D0\u4EA4\u3002",
     modelUnavailableNotice: "\u6240\u9009\u5224\u65AD\u6A21\u578B\u5DF2\u4E0D\u53EF\u7528\uFF0C\u8BF7\u6539\u9009\u53E6\u4E00\u4E2A\u3002",
     modelNoModelsTitle: "\u6CA1\u6709\u53EF\u7528\u7684\u5DF2\u914D\u7F6E\u6A21\u578B",
-    modelNoModelsBody: "Auto Git \u53EA\u4F7F\u7528 DSH \u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u3002\u8BF7\u5148\u5728 DSH \u8BBE\u7F6E\u4E2D\u6DFB\u52A0\u6216\u542F\u7528\u63D0\u4F9B\u65B9/\u6A21\u578B\uFF0C\u7136\u540E\u5237\u65B0\u6B64\u9875\u3002Auto Git \u4E0D\u4F1A\u6DFB\u52A0\u63D0\u4F9B\u65B9\u6216 API Key\u3002",
+    modelNoModelsBody: "Auto Git \u53EA\u4F7F\u7528 DSH \u5DF2\u914D\u7F6E\u7684\u6A21\u578B\u3002\u8BF7\u5148\u5728 DSH \u8BBE\u7F6E\u4E2D\u6DFB\u52A0\u6216\u542F\u7528\u63D0\u4F9B\u65B9/\u6A21\u578B\uFF0C\u7136\u540E\u70B9\u51FB\u201C\u83B7\u53D6\u201D\u3002Auto Git \u4E0D\u4F1A\u6DFB\u52A0\u63D0\u4F9B\u65B9\u6216 API Key\u3002",
+    modelFetchAria: "\u91CD\u65B0\u83B7\u53D6\u53EF\u7528\u6A21\u578B",
+    modelFetchHint: "\u91CD\u65B0\u4ECE\u5DF2\u914D\u7F6E\u7684 DSH \u63D0\u4F9B\u65B9\u83B7\u53D6\u6A21\u578B\u5217\u8868\u3002",
     modelSaved: "\u5224\u65AD\u6A21\u578B\u5DF2\u4FDD\u5B58\u3002",
     modelAutoCommitOn: "\u6A21\u578B\u5DF2\u4FDD\u5B58\uFF0C\u5E76\u5DF2\u4E3A\u6B64\u9879\u76EE\u5F00\u542F\u81EA\u52A8\u63D0\u4EA4\u3002",
     modelOffHint: "\u6B64\u9879\u76EE\u7684\u81EA\u52A8\u63D0\u4EA4\u4ECD\u4E3A\u5173\u95ED\uFF1B\u8BF7\u5230\u201C\u6982\u89C8\u201D\u91CC\u5F00\u542F\u3002",
@@ -709,6 +719,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickBranchHint: "\u4F1A\u5207\u6362\u5230\u8BE5\u672C\u5730\u5206\u652F\u3002",
     quickLoadingBranches: "\u6B63\u5728\u8BFB\u53D6\u5206\u652F\u2026",
     quickNoBranches: "\u6CA1\u6709\u672C\u5730\u5206\u652F",
+    branchFetchAria: "\u91CD\u65B0\u83B7\u53D6\u672C\u5730\u5206\u652F",
+    branchFetchHint: "\u91CD\u65B0\u4ECE\u672C\u5730\u4ED3\u5E93\u8BFB\u53D6\u5206\u652F\u5217\u8868\u3002",
     quickAccountsTitle: "Git \u8D26\u53F7",
     quickAccountsEmpty: "\u8FD8\u6CA1\u6709\u8D26\u53F7\u3002",
     accountSelectHint: "\u52FE\u9009 Auto Git \u5728\u6B64\u9879\u76EE\u4E2D\u53EF\u4EE5\u4F7F\u7528\u7684\u8D26\u53F7\u3002\u53EA\u6709\u52FE\u9009\u7684\u8D26\u53F7\u4F1A\u88AB\u81EA\u52A8\u63A8\u9001\uFF0C\u6DFB\u52A0\u4ED3\u5E93\u65F6\u4E5F\u53EA\u663E\u793A\u8FD9\u4E9B\u8D26\u53F7\u3002",
@@ -2248,6 +2260,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
   }
   function ModelSection(props) {
     const { data, selected, project, t, busy, run, refresh, setNotice, compact } = props;
+    const [fetchingModels, setFetchingModels] = useState(false);
     const working = Boolean(busy);
     const selectedIndex = data.models.findIndex(
       (choice) => data.model && choice.provider === data.model.provider && choice.model === data.model.model
@@ -2292,9 +2305,34 @@ var __AUTO_GIT_EXPORT__ = (() => {
       if (next && !efforts.some((item) => item.id === next)) return;
       await saveModel(data.model, next, false);
     };
+    const fetchModels = async () => {
+      if (working || fetchingModels || typeof refresh !== "function") return;
+      setFetchingModels(true);
+      try {
+        await refresh();
+      } finally {
+        setFetchingModels(false);
+      }
+    };
     return h(
       Card,
-      { title: t("modelTitle"), desc: t("modelDescription"), className: compact ? "ag-quick-card" : void 0 },
+      {
+        title: t("modelTitle"),
+        desc: t("modelDescription"),
+        className: compact ? "ag-quick-card" : void 0,
+        actions: h(
+          "button",
+          {
+            type: "button",
+            className: "ag-btn ag-btn-sm",
+            disabled: working || fetchingModels,
+            title: t("modelFetchHint"),
+            "aria-label": t("modelFetchAria"),
+            onClick: () => void fetchModels()
+          },
+          fetchingModels ? t("fetching") : t("fetch")
+        )
+      },
       data.modelConfigured && data.modelAvailable ? null : h(Banner, {
         kind: "info",
         text: !data.modelConfigured ? t("modelMissingNotice") : t("modelUnavailableNotice")
@@ -2352,13 +2390,6 @@ var __AUTO_GIT_EXPORT__ = (() => {
         h("div", { style: { fontWeight: 600, marginBottom: "3px" } }, t("modelNoModelsTitle")),
         h("div", {}, t("modelNoModelsBody"))
       ) : null,
-      h(
-        "div",
-        { className: "ag-actions-row" },
-        h("button", { type: "button", className: "ag-btn ag-btn-sm", disabled: working, onClick: () => {
-          void refresh();
-        } }, working ? t("refreshing") : t("refresh"))
-      ),
       h("div", { className: "ag-callout ag-callout-info" }, h("div", { className: "ag-callout-main" }, t("modelPrivNote")))
     );
   }
@@ -3344,9 +3375,13 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const projectId = project?.id || "";
     const [branches, setBranches] = useState([]);
     const [loadingBranches, setLoadingBranches] = useState(true);
+    const [fetchingBranches, setFetchingBranches] = useState(false);
     const [notice, setNotice] = useState(null);
+    const branchRequest = useRef(0);
     useEffect(() => {
       let active = true;
+      branchRequest.current += 1;
+      setFetchingBranches(false);
       if (!projectId || typeof run !== "function") {
         setLoadingBranches(false);
         return () => {
@@ -3373,6 +3408,16 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const activeBranch = project.activeBranch || "";
     const working = Boolean(busy);
     const options = activeBranch && !branches.includes(activeBranch) ? [activeBranch, ...branches] : branches;
+    const fetching = loadingBranches || fetchingBranches;
+    const fetchBranches = async () => {
+      if (!projectId || typeof run !== "function" || fetching || working) return;
+      const id = ++branchRequest.current;
+      setFetchingBranches(true);
+      const result = await run("listBranches", { projectId });
+      if (id !== branchRequest.current) return;
+      setFetchingBranches(false);
+      if (result && Array.isArray(result.branches)) setBranches(result.branches);
+    };
     const changeBranch = async (nextBranch) => {
       if (!nextBranch || nextBranch === activeBranch || working) return;
       setNotice(null);
@@ -3400,7 +3445,22 @@ var __AUTO_GIT_EXPORT__ = (() => {
       }) : null,
       h(
         Card,
-        { title: t("quickBranch"), className: "ag-quick-card" },
+        {
+          title: t("quickBranch"),
+          className: "ag-quick-card",
+          actions: h(
+            "button",
+            {
+              type: "button",
+              className: "ag-btn ag-btn-sm",
+              disabled: working || fetching,
+              title: t("branchFetchHint"),
+              "aria-label": t("branchFetchAria"),
+              onClick: () => void fetchBranches()
+            },
+            fetching ? t("fetching") : t("fetch")
+          )
+        },
         h(
           "div",
           { className: "ag-stack" },

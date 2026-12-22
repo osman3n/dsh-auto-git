@@ -10,7 +10,7 @@
 - **Choose the destination.** Connect GitHub, GitLab, Gitea, or any HTTPS Git remote. Add several accounts and push one project to multiple repositories.
 - **Pick the accounts per project.** Tick the Git accounts Auto Git may use in **Settings → Git accounts**. Unticked accounts are skipped by automatic pushes and hidden when adding a repository; manual **Push now** still works on every existing target.
 - **Per-target auto-push.** Pick which destinations receive automatic pushes. Leave the others for manual **Push now** updates.
-- **Branches and models on your terms.** Track one local branch per project, switch branches from settings, and choose the judgment model and its reasoning effort.
+- **Branches and models on your terms.** Track one local branch per project, switch branches from settings, and choose the judgment model and its reasoning effort. A **Fetch** button on each card reloads the branch list from disk or re-fetches the available models from your DSH providers on demand.
 - **Guided setup.** Turn a non-Git folder into a repository with a suggested name, visibility, branch, account, and model — all in one dialog. Detected GitHub CLI accounts are ready to pick; more accounts can be added inline.
 - **Audit trail.** See why turns were skipped, what was committed, and where pushes succeeded or failed in the Activity tab.
 

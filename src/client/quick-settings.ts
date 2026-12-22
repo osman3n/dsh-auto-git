@@ -1,7 +1,7 @@
 import { ModalShell } from './setup'
 import { ModelSection } from './overview'
 import { TargetsSection } from './targets'
-import { Banner, Card, errorText, h, useEffect, useState } from './ui'
+import { Banner, Card, errorText, h, useEffect, useRef, useState } from './ui'
 
 /**
  * In-place settings for the conversation-header control. It deliberately
@@ -13,10 +13,14 @@ export function QuickSettingsModal(props: any) {
   const projectId = project?.id || ''
   const [branches, setBranches] = useState<string[]>([])
   const [loadingBranches, setLoadingBranches] = useState(true)
+  const [fetchingBranches, setFetchingBranches] = useState(false)
   const [notice, setNotice] = useState<any>(null)
+  const branchRequest = useRef(0)
 
   useEffect(() => {
     let active = true
+    branchRequest.current += 1
+    setFetchingBranches(false)
     if (!projectId || typeof run !== 'function') {
       setLoadingBranches(false)
       return () => {
@@ -47,6 +51,19 @@ export function QuickSettingsModal(props: any) {
   const activeBranch = project.activeBranch || ''
   const working = Boolean(busy)
   const options = activeBranch && !branches.includes(activeBranch) ? [activeBranch, ...branches] : branches
+  const fetching = loadingBranches || fetchingBranches
+
+  // Read the branch list again on demand, e.g. after a branch was created in
+  // the chat or from another terminal while this dialog stayed open.
+  const fetchBranches = async () => {
+    if (!projectId || typeof run !== 'function' || fetching || working) return
+    const id = ++branchRequest.current
+    setFetchingBranches(true)
+    const result = await run('listBranches', { projectId })
+    if (id !== branchRequest.current) return
+    setFetchingBranches(false)
+    if (result && Array.isArray(result.branches)) setBranches(result.branches)
+  }
 
   const changeBranch = async (nextBranch: string) => {
     if (!nextBranch || nextBranch === activeBranch || working) return
@@ -80,7 +97,22 @@ export function QuickSettingsModal(props: any) {
       : null,
     h(
       Card,
-      { title: t('quickBranch'), className: 'ag-quick-card' },
+      {
+        title: t('quickBranch'),
+        className: 'ag-quick-card',
+        actions: h(
+          'button',
+          {
+            type: 'button',
+            className: 'ag-btn ag-btn-sm',
+            disabled: working || fetching,
+            title: t('branchFetchHint'),
+            'aria-label': t('branchFetchAria'),
+            onClick: () => void fetchBranches(),
+          },
+          fetching ? t('fetching') : t('fetch'),
+        ),
+      },
       h(
         'div',
         { className: 'ag-stack' },

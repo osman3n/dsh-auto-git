@@ -367,6 +367,7 @@ export function OverviewSection(props: any) {
 
 export function ModelSection(props: any) {
   const { data, selected, project, t, busy, run, refresh, setNotice, compact } = props
+  const [fetchingModels, setFetchingModels] = useState(false)
   const working = Boolean(busy)
   const selectedIndex = data.models.findIndex(
     (choice: any) => data.model && choice.provider === data.model.provider && choice.model === data.model.model,
@@ -419,9 +420,37 @@ export function ModelSection(props: any) {
     await saveModel(data.model, next, false)
   }
 
+  // getState re-lists the providers and models, so refreshing the state is a
+  // real fetch of the current model list rather than a cached view.
+  const fetchModels = async () => {
+    if (working || fetchingModels || typeof refresh !== 'function') return
+    setFetchingModels(true)
+    try {
+      await refresh()
+    } finally {
+      setFetchingModels(false)
+    }
+  }
+
   return h(
     Card,
-    { title: t('modelTitle'), desc: t('modelDescription'), className: compact ? 'ag-quick-card' : undefined },
+    {
+      title: t('modelTitle'),
+      desc: t('modelDescription'),
+      className: compact ? 'ag-quick-card' : undefined,
+      actions: h(
+        'button',
+        {
+          type: 'button',
+          className: 'ag-btn ag-btn-sm',
+          disabled: working || fetchingModels,
+          title: t('modelFetchHint'),
+          'aria-label': t('modelFetchAria'),
+          onClick: () => void fetchModels(),
+        },
+        fetchingModels ? t('fetching') : t('fetch'),
+      ),
+    },
     data.modelConfigured && data.modelAvailable
       ? null
       : h(Banner, {
@@ -487,11 +516,6 @@ export function ModelSection(props: any) {
           h('div', {}, t('modelNoModelsBody')),
         )
       : null,
-    h(
-      'div',
-      { className: 'ag-actions-row' },
-      h('button', { type: 'button', className: 'ag-btn ag-btn-sm', disabled: working, onClick: () => { void refresh() } }, working ? t('refreshing') : t('refresh')),
-    ),
     h('div', { className: 'ag-callout ag-callout-info' }, h('div', { className: 'ag-callout-main' }, t('modelPrivNote'))),
   )
 }
