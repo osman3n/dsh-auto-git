@@ -75,6 +75,14 @@ export function TargetsSection(props: any) {
   const [genericText, setGenericText] = useState('')
   const [createName, setCreateName] = useState('')
 
+  // Account destination picker (opened when an account is ticked)
+  const [connectAccountId, setConnectAccountId] = useState<string | null>(null)
+  const [connectRepos, setConnectRepos] = useState<any[]>([])
+  const [connectReposLoaded, setConnectReposLoaded] = useState(false)
+  const [connectFilter, setConnectFilter] = useState('')
+  const [connectGenericText, setConnectGenericText] = useState('')
+  const [connectCreateName, setConnectCreateName] = useState('')
+
   // Targets / manual push
   const [confirmTargetId, setConfirmTargetId] = useState<string | null>(null)
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
@@ -83,6 +91,7 @@ export function TargetsSection(props: any) {
   // Only accounts ticked for this project can be used by the add-repository wizard.
   const targetAccount = selectedAccounts.find((account) => account.id === targetAccountId)
   const generic = targetAccount?.platform === 'generic'
+  const connectAccount = accounts.find((account) => account.id === connectAccountId)
 
   useEffect(() => {
     if (!selectedAccounts.some((account) => account.id === targetAccountId)) {
@@ -116,7 +125,22 @@ export function TargetsSection(props: any) {
     setSelectedTargets([])
     setPushResults([])
     setConfirmTargetId(null)
+    setConnectAccountId(null)
   }, [projectId])
+
+  useEffect(() => {
+    if (connectAccountId && !accounts.some((account) => account.id === connectAccountId)) {
+      setConnectAccountId(null)
+    }
+  }, [accounts, connectAccountId])
+
+  useEffect(() => {
+    setConnectRepos([])
+    setConnectReposLoaded(false)
+    setConnectFilter('')
+    setConnectGenericText('')
+    setConnectCreateName(basename(selected?.root))
+  }, [connectAccountId])
 
   if (!project) {
     return h(
@@ -172,11 +196,68 @@ export function TargetsSection(props: any) {
 
   const toggleAccountSelected = async (accountId: string, next: boolean) => {
     if (working) return
+    if (next) {
+      // Ticking an account starts by choosing the repository it pushes to.
+      // The account only becomes part of the project once a destination is picked.
+      setTokenEditId(null)
+      setDeleteAccountId(null)
+      setConnectAccountId(accountId)
+      return
+    }
+    if (connectAccountId === accountId) setConnectAccountId(null)
     const chosen = new Set(selectedAccountIds)
-    if (next) chosen.add(accountId)
-    else chosen.delete(accountId)
+    chosen.delete(accountId)
     const accountIds = accounts.map((account) => account.id).filter((id) => chosen.has(id))
     await run('setProjectAccounts', { projectId, accountIds })
+  }
+
+  const loadConnectRepos = async () => {
+    if (working || !connectAccount || connectAccount.platform === 'generic' || !projectId) return
+    const res = await run('reposForAccount', { accountId: connectAccount.id })
+    if (res) {
+      setConnectRepos(Array.isArray(res.repos) ? res.repos : [])
+      setConnectReposLoaded(true)
+    }
+  }
+
+  const destinationChosen = (res: any) => {
+    if (!res) return
+    setConnectAccountId(null)
+    setNotice({ kind: 'ok', text: t('destinationChosen') })
+  }
+
+  const pickExistingRepo = async (fullName: string) => {
+    if (working || !connectAccount || !projectId || !fullName) return
+    const res = await run('chooseDestination', { projectId, accountId: connectAccount.id, fullName })
+    destinationChosen(res)
+  }
+
+  const pickGenericRepos = async () => {
+    if (working || !connectAccount || !projectId) return
+    const urls = connectGenericText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+    if (urls.length === 0) return
+    const res = await run('chooseDestination', { projectId, accountId: connectAccount.id, genericUrls: urls })
+    if (res) {
+      setConnectGenericText('')
+      destinationChosen(res)
+    }
+  }
+
+  const connectTrimmedName = connectCreateName.trim()
+  const connectNameValid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(connectTrimmedName) && !/\.git$/i.test(connectTrimmedName)
+  const connectCreateAvailable = Boolean(connectAccount && connectAccount.platform !== 'generic' && project.activeBranch)
+
+  const pickNewPrivateRepo = async () => {
+    if (working || !connectAccount || !projectId || !connectCreateAvailable || !connectNameValid) return
+    const res = await run('chooseDestination', {
+      projectId,
+      accountId: connectAccount.id,
+      createName: connectTrimmedName,
+    })
+    destinationChosen(res)
   }
 
   const loadRepos = async () => {
@@ -219,7 +300,7 @@ export function TargetsSection(props: any) {
   }
 
   const trimmedCreateName = createName.trim()
-  const createNameValid = /^[A-Za-z0-9._-]{1,80}$/.test(trimmedCreateName) && !/\.git$/i.test(trimmedCreateName)
+  const createNameValid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(trimmedCreateName) && !/\.git$/i.test(trimmedCreateName)
   const createAvailable = Boolean(targetAccount && !generic && project.activeBranch)
 
   const addCreate = async () => {
@@ -236,7 +317,9 @@ export function TargetsSection(props: any) {
   }
 
   const targetIds = (project.targets || []).map((target: any) => target.id)
-  const validSelected = selectedTargets.filter((id) => targetIds.includes(id))
+  const validSelected = selectedTargets.filter((id) =>
+    (project.targets || []).some((target: any) => target.id === id && selectedAccountIds.includes(target.accountId)),
+  )
   const manualBlockReason = selected.manualBlock
     ? blockText(t, selected.manualBlock)
     : !selected.manualReady
@@ -258,6 +341,176 @@ export function TargetsSection(props: any) {
   const query = repoFilter.trim().toLowerCase()
   const filteredRepos = repos.filter((repo) => !query || String(repo.fullName || '').toLowerCase().includes(query))
   const visibleRepos = filteredRepos.slice(0, 200)
+  const connectQuery = connectFilter.trim().toLowerCase()
+  const connectFiltered = connectRepos.filter(
+    (repo) => !connectQuery || String(repo.fullName || '').toLowerCase().includes(connectQuery),
+  )
+  const connectVisible = connectFiltered.slice(0, 200)
+
+  const connectPicker = !connectAccount
+    ? null
+    : h(
+        'div',
+        {
+          className: 'ag-form ag-connect-picker',
+          role: 'group',
+          'aria-label': `${t('destinationPick')}: ${connectAccount.label || connectAccount.username || ''}`,
+        },
+        h(
+          'div',
+          { className: 'ag-inline-row', style: { justifyContent: 'space-between' } },
+          h('strong', null, `${t('destinationPick')} ${connectAccount.label || connectAccount.username || ''}`),
+          h(
+            'button',
+            { type: 'button', className: 'ag-btn ag-btn-sm', disabled: working, onClick: () => setConnectAccountId(null) },
+            t('cancel'),
+          ),
+        ),
+        h('p', { className: 'ag-hint' }, t('destinationHint')),
+        connectAccount.platform === 'generic'
+          ? h(
+              'div',
+              { className: 'ag-form' },
+              h(
+                'div',
+                { className: 'ag-field' },
+                h('label', { className: 'ag-field-label', htmlFor: 'ag-connect-generic' }, t('genericUrls')),
+                h('textarea', {
+                  id: 'ag-connect-generic',
+                  className: 'ag-textarea',
+                  placeholder: t('genericUrlsPlaceholder'),
+                  value: connectGenericText,
+                  disabled: working,
+                  onChange: (event: any) => setConnectGenericText(event.target.value),
+                }),
+              ),
+              h(
+                'div',
+                { className: 'ag-inline-row' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ag-btn ag-btn-primary',
+                    disabled: working || !connectGenericText.trim(),
+                    onClick: () => void pickGenericRepos(),
+                  },
+                  t('destinationUseUrls'),
+                ),
+              ),
+            )
+          : h(
+              'div',
+              { className: 'ag-form' },
+              !connectReposLoaded
+                ? h(
+                    'div',
+                    { className: 'ag-inline-row' },
+                    h(
+                      'button',
+                      { type: 'button', className: 'ag-btn', disabled: working, onClick: () => void loadConnectRepos() },
+                      working === 'reposForAccount' ? t('loadingRepos') : t('loadRepos'),
+                    ),
+                  )
+                : h(
+                    'div',
+                    { className: 'ag-form' },
+                    h(
+                      'div',
+                      { className: 'ag-field' },
+                      h('label', { className: 'ag-field-label', htmlFor: 'ag-connect-search' }, t('repoSearch')),
+                      h('input', {
+                        id: 'ag-connect-search',
+                        className: 'ag-input',
+                        type: 'search',
+                        placeholder: t('repoSearchPlaceholder'),
+                        value: connectFilter,
+                        disabled: working,
+                        onChange: (event: any) => setConnectFilter(event.target.value),
+                      }),
+                    ),
+                    connectRepos.length === 0
+                      ? h('div', { className: 'ag-empty' }, t('reposEmpty'))
+                      : connectFiltered.length === 0
+                        ? h('div', { className: 'ag-empty' }, t('quickReposNone'))
+                        : h(
+                            'div',
+                            { className: 'ag-check-list', role: 'group', 'aria-label': t('destinationExisting') },
+                            connectVisible.map((repo: any) =>
+                              h(
+                                'div',
+                                { key: repo.fullName, className: 'ag-inline-row ag-connect-repo' },
+                                h(
+                                  'span',
+                                  { className: 'ag-check-main' },
+                                  repo.fullName,
+                                  repo.webUrl ? h('span', { className: 'ag-check-sub' }, repo.webUrl) : null,
+                                ),
+                                typeof repo.private === 'boolean'
+                                  ? h('span', { className: 'ag-tag' }, repo.private ? t('repoPrivate') : t('repoPublic'))
+                                  : null,
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'ag-btn ag-btn-sm',
+                                    disabled: working,
+                                    'aria-label': `${t('destinationUseRepo')}: ${repo.fullName}`,
+                                    onClick: () => void pickExistingRepo(repo.fullName),
+                                  },
+                                  t('destinationUseRepo'),
+                                ),
+                              ),
+                            ),
+                          ),
+                    h(
+                      'div',
+                      { className: 'ag-inline-row' },
+                      h(
+                        'button',
+                        { type: 'button', className: 'ag-btn ag-btn-sm', disabled: working, onClick: () => void loadConnectRepos() },
+                        t('destinationRefreshRepos'),
+                      ),
+                    ),
+                  ),
+              h('div', { className: 'ag-divider' }),
+              h('div', { className: 'ag-label' }, t('quickCreateNew')),
+              h(
+                'div',
+                { className: 'ag-field' },
+                h('label', { className: 'ag-field-label', htmlFor: 'ag-connect-create' }, t('createRepoName')),
+                h('input', {
+                  id: 'ag-connect-create',
+                  className: 'ag-input',
+                  type: 'text',
+                  autoComplete: 'off',
+                  spellCheck: false,
+                  placeholder: basename(selected?.root) || 'my-project',
+                  value: connectCreateName,
+                  disabled: working,
+                  onChange: (event: any) => setConnectCreateName(event.target.value),
+                }),
+              ),
+              connectTrimmedName && !connectNameValid
+                ? h('div', { className: 'ag-inline-error' }, t('err_invalid_name'))
+                : null,
+              !project.activeBranch ? h('p', { className: 'ag-hint' }, t('destinationNeedBranch')) : null,
+              h(
+                'div',
+                { className: 'ag-inline-row' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'ag-btn ag-btn-primary',
+                    disabled: working || !connectCreateAvailable || !connectNameValid,
+                    onClick: () => void pickNewPrivateRepo(),
+                  },
+                  working === 'chooseDestination' ? t('creatingTarget') : t('destinationCreatePrivate'),
+                ),
+              ),
+            ),
+      )
 
   const accountsCard = h(
     Card,
@@ -410,6 +663,7 @@ export function TargetsSection(props: any) {
             )
           }),
         ),
+    connectPicker,
     accounts.length > 0 ? h('p', { className: 'ag-hint' }, t('accountSelectHint')) : null,
     compact
       ? h(
@@ -704,15 +958,17 @@ export function TargetsSection(props: any) {
       : null,
   )
 
+  // Only repositories on the project's selected accounts can be pushed manually.
+  const manualTargets = projectTargets.filter((target: any) => selectedAccountIds.includes(target.accountId))
   const manualCard = h(
     Card,
     { title: t('manualTitle'), desc: t('manualHint') },
-    projectTargets.length === 0
+    manualTargets.length === 0
       ? h('div', { className: 'ag-empty' }, t('noTargetsManual'))
       : h(
           'div',
           { className: 'ag-manual-targets', role: 'group', 'aria-label': t('selectTargets') },
-          projectTargets.map((target: any) =>
+          manualTargets.map((target: any) =>
             h(
               'label',
               { key: target.id, className: 'ag-check' },

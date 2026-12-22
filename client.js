@@ -54,6 +54,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     "toggleProject",
     "setProjectOptions",
     "setProjectAccounts",
+    "chooseDestination",
     "bindCurrentBranch",
     "listBranches",
     "switchBranch",
@@ -297,7 +298,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     targetAdded: "Target added.",
     targetRemoved: "Target removed.",
     manualTitle: "Manual push",
-    manualHint: "Manual push only sends the tracked branch\u2019s latest commit to the targets you tick. Other accounts stay untouched. This works even when Auto Git is off.",
+    manualHint: "Manual push only sends the tracked branch\u2019s latest commit to repositories on the project\u2019s selected accounts. This works even when Auto Git is off.",
     selectTargets: "Select targets to push",
     noTargetsManual: "Add a target first.",
     manualReadyBlocked: "Manual push unavailable: ",
@@ -383,10 +384,19 @@ var __AUTO_GIT_EXPORT__ = (() => {
     branchFetchHint: "Re-read local branches from disk.",
     quickAccountsTitle: "Git accounts",
     quickAccountsEmpty: "No accounts yet.",
-    accountSelectHint: "Tick the accounts Auto Git may use for this project. Only ticked accounts receive automatic pushes and appear when adding a repository.",
+    accountSelectHint: "Tick the accounts this project pushes to. Ticking an account opens a picker for its repository \u2014 choose an existing one or create a new private one. Only ticked accounts receive pushes.",
     accountNotSelectedTag: "Not used",
-    wizardNoSelectedAccount: "No account is selected for this project. Tick an account in Git accounts above, then add a repository.",
-    targetAccountNotSelected: "Account not selected for this project \u2014 automatic pushes skip this target.",
+    wizardNoSelectedAccount: "No account is selected for this project. Tick an account in Git accounts above and choose its repository.",
+    targetAccountNotSelected: "Account not selected for this project \u2014 pushes skip this target.",
+    destinationPick: "Choose a repository for",
+    destinationHint: "The repository you pick becomes this account\u2019s push destination and receives automatic pushes after valuable commits.",
+    destinationExisting: "Repositories on this account",
+    destinationUseRepo: "Use this repository",
+    destinationRefreshRepos: "Refresh list",
+    destinationCreatePrivate: "Create private repo & use",
+    destinationUseUrls: "Use these repositories",
+    destinationChosen: "Repository chosen \u2014 it now receives pushes from this project.",
+    destinationNeedBranch: "Track a local branch before choosing a new repository.",
     quickReposTitle: "Repositories",
     quickReposEmpty: "No repositories yet.",
     quickAddAccount: "Add account",
@@ -435,6 +445,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     err_project_not_found: "That project is no longer configured.",
     err_target_not_found: "That target no longer exists.",
     err_invalid_name: "Use letters, digits, dot, underscore and hyphen only (no .git suffix).",
+    err_account_not_selected: "This repository\u2019s account is not selected for this project.",
     err_credentials_unavailable: "DSH\u2019s credentials service is unavailable.",
     err_credential_write_failed: "Could not save the token in DSH credentials.",
     err_credential_read_failed: "Could not read the saved token from DSH credentials.",
@@ -637,7 +648,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     targetAdded: "\u63A8\u9001\u76EE\u6807\u5DF2\u6DFB\u52A0\u3002",
     targetRemoved: "\u63A8\u9001\u76EE\u6807\u5DF2\u79FB\u9664\u3002",
     manualTitle: "\u624B\u52A8\u63A8\u9001",
-    manualHint: "\u624B\u52A8\u63A8\u9001\u53EA\u628A\u88AB\u8DDF\u8E2A\u5206\u652F\u7684\u6700\u65B0\u63D0\u4EA4\u53D1\u9001\u5230\u4F60\u52FE\u9009\u7684\u76EE\u6807\uFF0C\u5176\u4ED6\u8D26\u53F7\u4E0D\u53D7\u5F71\u54CD\u3002\u5373\u4F7F Auto Git \u5173\u95ED\u4E5F\u53EF\u4F7F\u7528\u3002",
+    manualHint: "\u624B\u52A8\u63A8\u9001\u53EA\u628A\u88AB\u8DDF\u8E2A\u5206\u652F\u7684\u6700\u65B0\u63D0\u4EA4\u53D1\u9001\u5230\u9879\u76EE\u6240\u9009\u8D26\u53F7\u4E0B\u7684\u4ED3\u5E93\u3002\u5373\u4F7F Auto Git \u5173\u95ED\u4E5F\u53EF\u4F7F\u7528\u3002",
     selectTargets: "\u9009\u62E9\u8981\u63A8\u9001\u7684\u76EE\u6807",
     noTargetsManual: "\u8BF7\u5148\u6DFB\u52A0\u4E00\u4E2A\u63A8\u9001\u76EE\u6807\u3002",
     manualReadyBlocked: "\u6682\u65F6\u65E0\u6CD5\u624B\u52A8\u63A8\u9001\uFF1A",
@@ -723,10 +734,19 @@ var __AUTO_GIT_EXPORT__ = (() => {
     branchFetchHint: "\u91CD\u65B0\u4ECE\u672C\u5730\u4ED3\u5E93\u8BFB\u53D6\u5206\u652F\u5217\u8868\u3002",
     quickAccountsTitle: "Git \u8D26\u53F7",
     quickAccountsEmpty: "\u8FD8\u6CA1\u6709\u8D26\u53F7\u3002",
-    accountSelectHint: "\u52FE\u9009 Auto Git \u5728\u6B64\u9879\u76EE\u4E2D\u53EF\u4EE5\u4F7F\u7528\u7684\u8D26\u53F7\u3002\u53EA\u6709\u52FE\u9009\u7684\u8D26\u53F7\u4F1A\u88AB\u81EA\u52A8\u63A8\u9001\uFF0C\u6DFB\u52A0\u4ED3\u5E93\u65F6\u4E5F\u53EA\u663E\u793A\u8FD9\u4E9B\u8D26\u53F7\u3002",
+    accountSelectHint: "\u52FE\u9009\u672C\u9879\u76EE\u8981\u63A8\u9001\u5230\u7684\u8D26\u53F7\u3002\u52FE\u9009\u8D26\u53F7\u540E\u4F1A\u5F39\u51FA\u4ED3\u5E93\u9009\u62E9\uFF1A\u53EF\u4F7F\u7528\u5DF2\u6709\u4ED3\u5E93\uFF0C\u6216\u65B0\u5EFA\u4E00\u4E2A\u79C1\u6709\u4ED3\u5E93\u3002\u53EA\u6709\u52FE\u9009\u7684\u8D26\u53F7\u4F1A\u6536\u5230\u63A8\u9001\u3002",
     accountNotSelectedTag: "\u672A\u4F7F\u7528",
-    wizardNoSelectedAccount: "\u6B64\u9879\u76EE\u8FD8\u6CA1\u6709\u52FE\u9009\u4EFB\u4F55\u8D26\u53F7\u3002\u8BF7\u5148\u5728\u4E0A\u65B9 Git \u8D26\u53F7\u4E2D\u52FE\u9009\u8981\u4F7F\u7528\u7684\u8D26\u53F7\uFF0C\u518D\u6DFB\u52A0\u4ED3\u5E93\u3002",
-    targetAccountNotSelected: "\u6B64\u9879\u76EE\u672A\u9009\u62E9\u8BE5\u8D26\u53F7\uFF0C\u81EA\u52A8\u63A8\u9001\u4F1A\u8DF3\u8FC7\u8FD9\u4E2A\u76EE\u6807\u3002",
+    wizardNoSelectedAccount: "\u6B64\u9879\u76EE\u8FD8\u6CA1\u6709\u52FE\u9009\u4EFB\u4F55\u8D26\u53F7\u3002\u8BF7\u5148\u5728\u4E0A\u65B9 Git \u8D26\u53F7\u4E2D\u52FE\u9009\u8D26\u53F7\u5E76\u9009\u62E9\u8981\u63A8\u9001\u5230\u7684\u4ED3\u5E93\u3002",
+    targetAccountNotSelected: "\u6B64\u9879\u76EE\u672A\u9009\u62E9\u8BE5\u8D26\u53F7\uFF0C\u63A8\u9001\u4F1A\u8DF3\u8FC7\u8FD9\u4E2A\u76EE\u6807\u3002",
+    destinationPick: "\u9009\u62E9\u63A8\u9001\u4ED3\u5E93\uFF1A",
+    destinationHint: "\u9009\u4E2D\u7684\u4ED3\u5E93\u4F1A\u6210\u4E3A\u8BE5\u8D26\u53F7\u7684\u63A8\u9001\u76EE\u6807\uFF0C\u6709\u4EF7\u503C\u7684\u63D0\u4EA4\u4E4B\u540E\u4F1A\u81EA\u52A8\u63A8\u9001\u5230\u8FD9\u91CC\u3002",
+    destinationExisting: "\u6B64\u8D26\u53F7\u4E0B\u7684\u4ED3\u5E93",
+    destinationUseRepo: "\u4F7F\u7528\u6B64\u4ED3\u5E93",
+    destinationRefreshRepos: "\u5237\u65B0\u5217\u8868",
+    destinationCreatePrivate: "\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93\u5E76\u4F7F\u7528",
+    destinationUseUrls: "\u4F7F\u7528\u8FD9\u4E9B\u4ED3\u5E93",
+    destinationChosen: "\u5DF2\u9009\u62E9\u4ED3\u5E93\uFF0C\u672C\u9879\u76EE\u4E4B\u540E\u7684\u63A8\u9001\u4F1A\u53D1\u9001\u5230\u8FD9\u91CC\u3002",
+    destinationNeedBranch: "\u8BF7\u5148\u8DDF\u8E2A\u4E00\u4E2A\u672C\u5730\u5206\u652F\uFF0C\u518D\u9009\u62E9\u65B0\u5EFA\u4ED3\u5E93\u3002",
     quickReposTitle: "\u4ED3\u5E93",
     quickReposEmpty: "\u8FD8\u6CA1\u6709\u4ED3\u5E93\u3002",
     quickAddAccount: "\u6DFB\u52A0\u8D26\u53F7",
@@ -775,6 +795,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     err_project_not_found: "\u8BE5\u9879\u76EE\u5DF2\u4E0D\u5728\u914D\u7F6E\u4E2D\u3002",
     err_target_not_found: "\u8BE5\u76EE\u6807\u5DF2\u4E0D\u5B58\u5728\u3002",
     err_invalid_name: "\u53EA\u80FD\u4F7F\u7528\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u70B9\u3001\u4E0B\u5212\u7EBF\u548C\u8FDE\u5B57\u7B26\uFF0C\u4E14\u4E0D\u80FD\u5E26 .git \u540E\u7F00\u3002",
+    err_account_not_selected: "\u6B64\u4ED3\u5E93\u6240\u5C5E\u7684\u8D26\u53F7\u672A\u5728\u672C\u9879\u76EE\u4E2D\u52FE\u9009\u3002",
     err_credentials_unavailable: "DSH \u51ED\u636E\u670D\u52A1\u5F53\u524D\u4E0D\u53EF\u7528\u3002",
     err_credential_write_failed: "\u65E0\u6CD5\u628A\u4EE4\u724C\u4FDD\u5B58\u5230 DSH \u51ED\u636E\u3002",
     err_credential_read_failed: "\u65E0\u6CD5\u4ECE DSH \u51ED\u636E\u8BFB\u53D6\u4EE4\u724C\u3002",
@@ -2551,11 +2572,18 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const [picked, setPicked] = useState([]);
     const [genericText, setGenericText] = useState("");
     const [createName, setCreateName] = useState("");
+    const [connectAccountId, setConnectAccountId] = useState(null);
+    const [connectRepos, setConnectRepos] = useState([]);
+    const [connectReposLoaded, setConnectReposLoaded] = useState(false);
+    const [connectFilter, setConnectFilter] = useState("");
+    const [connectGenericText, setConnectGenericText] = useState("");
+    const [connectCreateName, setConnectCreateName] = useState("");
     const [confirmTargetId, setConfirmTargetId] = useState(null);
     const [selectedTargets, setSelectedTargets] = useState([]);
     const [pushResults, setPushResults] = useState([]);
     const targetAccount = selectedAccounts.find((account) => account.id === targetAccountId);
     const generic = targetAccount?.platform === "generic";
+    const connectAccount = accounts.find((account) => account.id === connectAccountId);
     useEffect(() => {
       if (!selectedAccounts.some((account) => account.id === targetAccountId)) {
         setTargetAccountId(selectedAccounts[0]?.id || "");
@@ -2584,7 +2612,20 @@ var __AUTO_GIT_EXPORT__ = (() => {
       setSelectedTargets([]);
       setPushResults([]);
       setConfirmTargetId(null);
+      setConnectAccountId(null);
     }, [projectId]);
+    useEffect(() => {
+      if (connectAccountId && !accounts.some((account) => account.id === connectAccountId)) {
+        setConnectAccountId(null);
+      }
+    }, [accounts, connectAccountId]);
+    useEffect(() => {
+      setConnectRepos([]);
+      setConnectReposLoaded(false);
+      setConnectFilter("");
+      setConnectGenericText("");
+      setConnectCreateName(basename(selected?.root));
+    }, [connectAccountId]);
     if (!project) {
       return h(
         "div",
@@ -2635,11 +2676,57 @@ var __AUTO_GIT_EXPORT__ = (() => {
     };
     const toggleAccountSelected = async (accountId, next) => {
       if (working) return;
+      if (next) {
+        setTokenEditId(null);
+        setDeleteAccountId(null);
+        setConnectAccountId(accountId);
+        return;
+      }
+      if (connectAccountId === accountId) setConnectAccountId(null);
       const chosen = new Set(selectedAccountIds);
-      if (next) chosen.add(accountId);
-      else chosen.delete(accountId);
+      chosen.delete(accountId);
       const accountIds = accounts.map((account) => account.id).filter((id) => chosen.has(id));
       await run("setProjectAccounts", { projectId, accountIds });
+    };
+    const loadConnectRepos = async () => {
+      if (working || !connectAccount || connectAccount.platform === "generic" || !projectId) return;
+      const res = await run("reposForAccount", { accountId: connectAccount.id });
+      if (res) {
+        setConnectRepos(Array.isArray(res.repos) ? res.repos : []);
+        setConnectReposLoaded(true);
+      }
+    };
+    const destinationChosen = (res) => {
+      if (!res) return;
+      setConnectAccountId(null);
+      setNotice({ kind: "ok", text: t("destinationChosen") });
+    };
+    const pickExistingRepo = async (fullName) => {
+      if (working || !connectAccount || !projectId || !fullName) return;
+      const res = await run("chooseDestination", { projectId, accountId: connectAccount.id, fullName });
+      destinationChosen(res);
+    };
+    const pickGenericRepos = async () => {
+      if (working || !connectAccount || !projectId) return;
+      const urls = connectGenericText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      if (urls.length === 0) return;
+      const res = await run("chooseDestination", { projectId, accountId: connectAccount.id, genericUrls: urls });
+      if (res) {
+        setConnectGenericText("");
+        destinationChosen(res);
+      }
+    };
+    const connectTrimmedName = connectCreateName.trim();
+    const connectNameValid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(connectTrimmedName) && !/\.git$/i.test(connectTrimmedName);
+    const connectCreateAvailable = Boolean(connectAccount && connectAccount.platform !== "generic" && project.activeBranch);
+    const pickNewPrivateRepo = async () => {
+      if (working || !connectAccount || !projectId || !connectCreateAvailable || !connectNameValid) return;
+      const res = await run("chooseDestination", {
+        projectId,
+        accountId: connectAccount.id,
+        createName: connectTrimmedName
+      });
+      destinationChosen(res);
     };
     const loadRepos = async () => {
       if (working || !targetAccount || generic) return;
@@ -2675,7 +2762,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
       }
     };
     const trimmedCreateName = createName.trim();
-    const createNameValid = /^[A-Za-z0-9._-]{1,80}$/.test(trimmedCreateName) && !/\.git$/i.test(trimmedCreateName);
+    const createNameValid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(trimmedCreateName) && !/\.git$/i.test(trimmedCreateName);
     const createAvailable = Boolean(targetAccount && !generic && project.activeBranch);
     const addCreate = async () => {
       if (working || !targetAccount || generic || !createAvailable || !createNameValid) return;
@@ -2690,7 +2777,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
       }
     };
     const targetIds = (project.targets || []).map((target) => target.id);
-    const validSelected = selectedTargets.filter((id) => targetIds.includes(id));
+    const validSelected = selectedTargets.filter(
+      (id) => (project.targets || []).some((target) => target.id === id && selectedAccountIds.includes(target.accountId))
+    );
     const manualBlockReason = selected.manualBlock ? blockText(t, selected.manualBlock) : !selected.manualReady ? t("manualBusy") : "";
     const pushNow = async () => {
       if (working || !selected.manualReady || validSelected.length === 0) return;
@@ -2706,6 +2795,161 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const query = repoFilter.trim().toLowerCase();
     const filteredRepos = repos.filter((repo) => !query || String(repo.fullName || "").toLowerCase().includes(query));
     const visibleRepos = filteredRepos.slice(0, 200);
+    const connectQuery = connectFilter.trim().toLowerCase();
+    const connectFiltered = connectRepos.filter(
+      (repo) => !connectQuery || String(repo.fullName || "").toLowerCase().includes(connectQuery)
+    );
+    const connectVisible = connectFiltered.slice(0, 200);
+    const connectPicker = !connectAccount ? null : h(
+      "div",
+      {
+        className: "ag-form ag-connect-picker",
+        role: "group",
+        "aria-label": `${t("destinationPick")}: ${connectAccount.label || connectAccount.username || ""}`
+      },
+      h(
+        "div",
+        { className: "ag-inline-row", style: { justifyContent: "space-between" } },
+        h("strong", null, `${t("destinationPick")} ${connectAccount.label || connectAccount.username || ""}`),
+        h(
+          "button",
+          { type: "button", className: "ag-btn ag-btn-sm", disabled: working, onClick: () => setConnectAccountId(null) },
+          t("cancel")
+        )
+      ),
+      h("p", { className: "ag-hint" }, t("destinationHint")),
+      connectAccount.platform === "generic" ? h(
+        "div",
+        { className: "ag-form" },
+        h(
+          "div",
+          { className: "ag-field" },
+          h("label", { className: "ag-field-label", htmlFor: "ag-connect-generic" }, t("genericUrls")),
+          h("textarea", {
+            id: "ag-connect-generic",
+            className: "ag-textarea",
+            placeholder: t("genericUrlsPlaceholder"),
+            value: connectGenericText,
+            disabled: working,
+            onChange: (event) => setConnectGenericText(event.target.value)
+          })
+        ),
+        h(
+          "div",
+          { className: "ag-inline-row" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "ag-btn ag-btn-primary",
+              disabled: working || !connectGenericText.trim(),
+              onClick: () => void pickGenericRepos()
+            },
+            t("destinationUseUrls")
+          )
+        )
+      ) : h(
+        "div",
+        { className: "ag-form" },
+        !connectReposLoaded ? h(
+          "div",
+          { className: "ag-inline-row" },
+          h(
+            "button",
+            { type: "button", className: "ag-btn", disabled: working, onClick: () => void loadConnectRepos() },
+            working === "reposForAccount" ? t("loadingRepos") : t("loadRepos")
+          )
+        ) : h(
+          "div",
+          { className: "ag-form" },
+          h(
+            "div",
+            { className: "ag-field" },
+            h("label", { className: "ag-field-label", htmlFor: "ag-connect-search" }, t("repoSearch")),
+            h("input", {
+              id: "ag-connect-search",
+              className: "ag-input",
+              type: "search",
+              placeholder: t("repoSearchPlaceholder"),
+              value: connectFilter,
+              disabled: working,
+              onChange: (event) => setConnectFilter(event.target.value)
+            })
+          ),
+          connectRepos.length === 0 ? h("div", { className: "ag-empty" }, t("reposEmpty")) : connectFiltered.length === 0 ? h("div", { className: "ag-empty" }, t("quickReposNone")) : h(
+            "div",
+            { className: "ag-check-list", role: "group", "aria-label": t("destinationExisting") },
+            connectVisible.map(
+              (repo) => h(
+                "div",
+                { key: repo.fullName, className: "ag-inline-row ag-connect-repo" },
+                h(
+                  "span",
+                  { className: "ag-check-main" },
+                  repo.fullName,
+                  repo.webUrl ? h("span", { className: "ag-check-sub" }, repo.webUrl) : null
+                ),
+                typeof repo.private === "boolean" ? h("span", { className: "ag-tag" }, repo.private ? t("repoPrivate") : t("repoPublic")) : null,
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "ag-btn ag-btn-sm",
+                    disabled: working,
+                    "aria-label": `${t("destinationUseRepo")}: ${repo.fullName}`,
+                    onClick: () => void pickExistingRepo(repo.fullName)
+                  },
+                  t("destinationUseRepo")
+                )
+              )
+            )
+          ),
+          h(
+            "div",
+            { className: "ag-inline-row" },
+            h(
+              "button",
+              { type: "button", className: "ag-btn ag-btn-sm", disabled: working, onClick: () => void loadConnectRepos() },
+              t("destinationRefreshRepos")
+            )
+          )
+        ),
+        h("div", { className: "ag-divider" }),
+        h("div", { className: "ag-label" }, t("quickCreateNew")),
+        h(
+          "div",
+          { className: "ag-field" },
+          h("label", { className: "ag-field-label", htmlFor: "ag-connect-create" }, t("createRepoName")),
+          h("input", {
+            id: "ag-connect-create",
+            className: "ag-input",
+            type: "text",
+            autoComplete: "off",
+            spellCheck: false,
+            placeholder: basename(selected?.root) || "my-project",
+            value: connectCreateName,
+            disabled: working,
+            onChange: (event) => setConnectCreateName(event.target.value)
+          })
+        ),
+        connectTrimmedName && !connectNameValid ? h("div", { className: "ag-inline-error" }, t("err_invalid_name")) : null,
+        !project.activeBranch ? h("p", { className: "ag-hint" }, t("destinationNeedBranch")) : null,
+        h(
+          "div",
+          { className: "ag-inline-row" },
+          h(
+            "button",
+            {
+              type: "button",
+              className: "ag-btn ag-btn-primary",
+              disabled: working || !connectCreateAvailable || !connectNameValid,
+              onClick: () => void pickNewPrivateRepo()
+            },
+            working === "chooseDestination" ? t("creatingTarget") : t("destinationCreatePrivate")
+          )
+        )
+      )
+    );
     const accountsCard = h(
       Card,
       {
@@ -2849,6 +3093,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
           );
         })
       ),
+      connectPicker,
       accounts.length > 0 ? h("p", { className: "ag-hint" }, t("accountSelectHint")) : null,
       compact ? h(
         "div",
@@ -3109,13 +3354,14 @@ var __AUTO_GIT_EXPORT__ = (() => {
         ) : null
       ) : null
     );
+    const manualTargets = projectTargets.filter((target) => selectedAccountIds.includes(target.accountId));
     const manualCard = h(
       Card,
       { title: t("manualTitle"), desc: t("manualHint") },
-      projectTargets.length === 0 ? h("div", { className: "ag-empty" }, t("noTargetsManual")) : h(
+      manualTargets.length === 0 ? h("div", { className: "ag-empty" }, t("noTargetsManual")) : h(
         "div",
         { className: "ag-manual-targets", role: "group", "aria-label": t("selectTargets") },
-        projectTargets.map(
+        manualTargets.map(
           (target) => h(
             "label",
             { key: target.id, className: "ag-check" },

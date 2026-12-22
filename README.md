@@ -8,8 +8,8 @@
 - **Value-first commits.** Tiny edits, failed or aborted turns, no-op changes, and sensitive files are skipped. A qualified turn is judged by a separate model before anything is committed.
 - **Quiet by design.** No messages, tools, or instructions are injected into the main conversation. Your chat model and its context stay untouched.
 - **Choose the destination.** Connect GitHub, GitLab, Gitea, or any HTTPS Git remote. Add several accounts and push one project to multiple repositories.
-- **Pick the accounts per project.** Tick the Git accounts Auto Git may use in **Settings → Git accounts**. Unticked accounts are skipped by automatic pushes and hidden when adding a repository; manual **Push now** still works on every existing target.
-- **Per-target auto-push.** Pick which destinations receive automatic pushes. Leave the others for manual **Push now** updates.
+- **Pick the accounts per project.** Tick the Git accounts your project pushes to in **Settings → Git accounts**. Ticking an account opens a picker for its repository: reuse an existing one, create a new private repository on the next push, or paste HTTPS URLs for a generic host. The repository you pick becomes an auto-push destination. Only ticked accounts receive pushes — automatic or manual — and unticking an account keeps its repositories but skips them.
+- **Per-target auto-push.** Each chosen destination gets automatic pushes. Use the toggle on a repository to keep it for manual **Push now** updates only; **Push now** lists just the repositories on the project's ticked accounts.
 - **Branches and models on your terms.** Track one local branch per project, switch branches from settings, and choose the judgment model and its reasoning effort. A **Fetch** button on each card reloads the branch list from disk or re-fetches the available models from your DSH providers on demand.
 - **Guided setup.** Turn a non-Git folder into a repository with a suggested name, visibility, branch, account, and model — all in one dialog. Detected GitHub CLI accounts are ready to pick; more accounts can be added inline.
 - **Audit trail.** See why turns were skipped, what was committed, and where pushes succeeded or failed in the Activity tab.
@@ -26,7 +26,7 @@ Open **Auto Git** from any chat header to see the current project at a glance. T
 2. **Cheap rules run first.** The turn must contain eligible text changes and pass branch, worktree, sensitive-file, size, and binary checks.
 3. **A hidden judge answers one question:** _is this change worth a commit?_ It receives fixed rules, changed paths and line counts, and the sanitized diff — up to 100 files and 400 KiB. It never sees the chat transcript, tool logs, or credentials.
 4. **A focused commit is created.** Only the files changed by that qualified turn are committed, using an isolated temporary Git index. Pre-existing dirty or unrelated staged changes are left alone.
-5. **Only your chosen targets receive the push.** Auto-push targets get it immediately; manual targets wait for **Push now**.
+5. **Only the repositories on your ticked accounts receive the push.** Auto-push targets get it immediately; manual targets wait for **Push now**.
 
 ## Install
 
@@ -44,7 +44,7 @@ Then open **Plugins → Auto Git** in DSH and refresh the page if needed. You ca
 
 1. **Open a chat folder.** If it is already a Git repository, Auto Git finds it. If not, click **Set up Git repository** in the Auto Git control.
 2. **Set up a repository.** Confirm the suggested name, choose **Private** or **Public**, pick or type a branch, choose the Git account, and select the judgment model and effort. Auto Git initializes Git, commits the folder's eligible files, creates an empty remote repository, pushes the chosen branch, and tracks it.
-3. **Choose accounts and targets.** Open **Plugins → Auto Git → Push targets** (or **Settings → Git accounts**). Add local or hosted accounts, load repositories, and add each destination your project should push to. Enable auto-push per target.
+3. **Choose accounts and targets.** Open **Plugins → Auto Git → Push targets** (or **Settings → Git accounts**). Add local or hosted accounts, then tick the accounts this project pushes to: each tick opens a picker for that account's repository (an existing repo, a new private one created on first push, or HTTPS URLs for a generic host). Picked repositories become auto-push destinations; the per-target toggle can switch one back to manual **Push now** only.
 4. **Pick the judge.** In **Model**, choose any available DSH provider/model and optionally its reasoning effort. Leave **Model default** to follow the model's own default.
 5. **Turn it on.** Enable **Auto-commit valuable changes** in Overview. Enable **Auto-push after valuable commits** when you want qualified commits delivered without an extra click.
 6. **Keep working.** When a valuable turn completes, Auto Git records its decision, commits, and optionally pushes. Everything is reported in the panel and header control.
@@ -79,7 +79,7 @@ Tokens are stored through DeepSeek Harness's credentials service — never in Au
 | **Auto-push after valuable commits** | Pushes each new valuable commit to targets with auto-push enabled. |
 | **Tracked branch** | The one local branch Auto Git monitors and pushes. Switch it while the worktree is clean. |
 | **Model / Reasoning effort** | The DSH model used only for commit-value judgment, plus its optional effort override. |
-| **Push targets → Auto-push** | Per-destination automatic delivery. Disable it to use **Push now** manually. |
+| **Push targets → Auto-push** | Per-destination automatic delivery. Disable it to use **Push now** manually. Only repositories on ticked accounts are pushed. |
 
 ## Privacy and data
 
@@ -102,7 +102,7 @@ The build produces the host bundle `index.js` and the browser bundle `client.js`
 
 ### Verification
 
-- `npm test` covers Git guards and isolated commits, sensitive-file blocking, hidden judge parsing and retries (including reasoning effort), providers, multi-target pushes, switch behavior, aborted/subagent turns, repository onboarding (including a non-default branch), clean-worktree branch switching, local account detection, and reasoning-effort selection.
+- `npm test` covers Git guards and isolated commits, sensitive-file blocking, hidden judge parsing and retries (including reasoning effort), providers, multi-target pushes, per-project account selection and destination picking, switch behavior, aborted/subagent turns, repository onboarding (including a non-default branch), clean-worktree branch switching, local account detection, and reasoning-effort selection.
 - `npm run typecheck` and `npm run build` validate the TypeScript sources and browser/host bundles.
 
 ### Project layout

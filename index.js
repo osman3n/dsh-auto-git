@@ -2185,6 +2185,109 @@ var AutoGitService = class {
     await this.store.save();
     return this.getState({ projectId: project.id, sessionId: payload?.sessionId });
   }
+  /**
+   * Tick an account for a project and pick where it pushes: an existing
+   * repository, a new private repository created on first push, or explicit
+   * HTTPS URLs for a generic host. The chosen repositories become auto-push
+   * targets and the account joins the project's selected accounts.
+   */
+  async chooseDestination(payload) {
+    const project = this.findProject(requiredText(payload?.projectId, "projectId"));
+    const account = this.findAccount(requiredText(payload?.accountId, "accountId"));
+    if (this.busy.has(project.id)) throw fail("busy", "Wait for the running Auto Git task to finish");
+    const fullName = typeof payload?.fullName === "string" ? payload.fullName.trim() : "";
+    const createName = typeof payload?.createName === "string" ? payload.createName.trim() : "";
+    const rawUrls = Array.isArray(payload?.genericUrls) ? payload.genericUrls : [];
+    const additions = [];
+    if (account.platform === "generic") {
+      const urls = rawUrls.map((raw) => typeof raw === "string" ? raw.trim() : null).filter((raw) => Boolean(raw));
+      if (rawUrls.some((raw) => typeof raw !== "string" || !raw.trim())) {
+        throw fail("invalid_input", "Each repository URL must be text");
+      }
+      if (urls.length === 0) throw fail("invalid_input", "Enter at least one repository URL");
+      if (urls.length > MAX_TARGETS_PER_ADD) throw fail("too_many_targets", `Add at most ${MAX_TARGETS_PER_ADD} targets at once`);
+      for (const raw of urls) {
+        const normalized = normalizeGenericRepoUrl(raw);
+        additions.push({
+          id: randomId("t"),
+          accountId: account.id,
+          label: normalized.webUrl,
+          repoUrl: normalized.repoUrl,
+          webUrl: normalized.webUrl,
+          autoPush: true
+        });
+      }
+    } else if (fullName && createName) {
+      throw fail("invalid_input", "Choose an existing repository or a new one, not both");
+    } else if (createName) {
+      if (!project.activeBranch) {
+        throw fail("no_active_branch", "Track a local branch before adding a create-on-push target");
+      }
+      if (!validateRepoName(createName)) {
+        throw fail(
+          "invalid_name",
+          "Repository name may contain letters, digits, dot, underscore and hyphen only (max 80 characters, no .git suffix)"
+        );
+      }
+      additions.push({
+        id: randomId("t"),
+        accountId: account.id,
+        label: `${account.username}/${createName}`,
+        fullName: `${account.username}/${createName}`,
+        repoUrl: "",
+        autoPush: true,
+        create: { enabled: true, name: createName, status: "pending" }
+      });
+    } else if (fullName) {
+      const token = await this.readToken(account);
+      let repo;
+      try {
+        repo = await getRepo(account, token, fullName);
+      } catch (error) {
+        throw fail(error instanceof ProviderError ? error.code : "repo_lookup_failed", normalizeError(error, [token]).message);
+      }
+      additions.push({
+        id: randomId("t"),
+        accountId: account.id,
+        label: repo.fullName,
+        fullName: repo.fullName,
+        repoUrl: repo.repoUrl,
+        ...repo.webUrl ? { webUrl: repo.webUrl } : {},
+        autoPush: true
+      });
+    } else {
+      throw fail("invalid_input", "Choose a repository for this account");
+    }
+    const existingIds = new Map(
+      project.targets.filter((target) => target.accountId === account.id).map((target) => [this.targetKey(account.id, target), target.id])
+    );
+    const fresh = [];
+    const enableIds = [];
+    for (const addition of additions) {
+      const key = this.targetKey(account.id, addition);
+      if (fresh.some((target) => this.targetKey(account.id, target) === key)) continue;
+      const existingId = existingIds.get(key);
+      if (existingId) {
+        if (!enableIds.includes(existingId)) enableIds.push(existingId);
+        continue;
+      }
+      fresh.push(addition);
+    }
+    this.store.mutate((state) => {
+      const current = state.projects.find((item) => item.id === project.id);
+      for (const target of current.targets) {
+        if (enableIds.includes(target.id)) target.autoPush = true;
+      }
+      current.targets.push(...fresh);
+      if (current.accountIds) {
+        const chosen = /* @__PURE__ */ new Set([...current.accountIds, account.id]);
+        current.accountIds = state.accounts.map((item) => item.id).filter((id) => chosen.has(id));
+      }
+      current.autoPush = true;
+    });
+    await this.store.save();
+    return this.getState({ projectId: project.id, sessionId: payload?.sessionId });
+  }
   async bindCurrentBranch(payload) {
     const project = this.findProject(requiredText(payload?.projectId, "projectId"));
     if (this.busy.has(project.id)) throw fail("busy", "Wait for the running Auto Git task to finish");
@@ -2901,6 +3004,7 @@ var AutoGitService = class {
         if (!target.autoPush) continue;
         if (!this.isAccountSelected(project, target.accountId)) continue;
       }
+      if (mode === "manual" && !this.isAccountSelected(project, target.accountId)) continue;
       const ready = !target.create || target.create.status === "ready";
       if (ready && target.lastPushedCommit === commit && !target.lastError) {
         results.push({ targetId, label: target.label, status: "synced", commit });
@@ -3053,7 +3157,12 @@ var AutoGitService = class {
       ...new Set(rawTargetIds.filter((id) => typeof id === "string" && id.length > 0))
     ];
     if (targetIds.length === 0) throw fail("no_targets", "Select at least one target to push");
-    for (const id of targetIds) this.findTarget(project, id);
+    for (const id of targetIds) {
+      const target = this.findTarget(project, id);
+      if (!this.isAccountSelected(project, target.accountId)) {
+        throw fail("account_not_selected", "That repository\u2019s Git account is not selected for this project");
+      }
+    }
     if (!project.activeBranch) throw fail("no_active_branch", "Track a local branch before pushing");
     if (this.busy.has(project.id)) throw fail("busy", "Auto Git is busy with this project; wait for it to finish");
     const info = await headInfo(project.root);
@@ -3105,6 +3214,7 @@ var REMOTE_METHODS = [
   "toggleProject",
   "setProjectOptions",
   "setProjectAccounts",
+  "chooseDestination",
   "bindCurrentBranch",
   "listBranches",
   "switchBranch",

@@ -121,6 +121,18 @@ export interface CreateTargetPayload {
   autoPush?: boolean
 }
 
+/** Pick where a project pushes through one of its selected accounts. */
+export interface ChooseDestinationPayload {
+  projectId?: string
+  accountId?: string
+  /** Existing repository, owner/name. */
+  fullName?: string
+  /** New private repository created on first push. */
+  createName?: string
+  /** Explicit HTTPS remotes for a generic Git host. */
+  genericUrls?: string[]
+}
+
 export interface PushNowPayload {
   projectId?: string
   targetIds?: string[]

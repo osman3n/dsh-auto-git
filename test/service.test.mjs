@@ -356,10 +356,113 @@ test('auto push skips accounts not selected for the project while the valuable c
   const target = env.state().projects.find((project) => project.id === projectId).targets.find((item) => item.id === targetId)
   assert.equal(target.lastPushedCommit, undefined)
   assert.equal(target.autoPush, true)
-  // The target is still pushable manually: an explicit push ignores the selection.
-  const manual = await svc.pushNow({ projectId, targetIds: [targetId] })
-  assert.equal(manual.results.length, 1)
-  assert.equal(manual.results[0].status, 'synced')
+  // Selected accounts are the project's push destinations: an explicit push
+  // to a repository whose account is not selected is refused too.
+  await assert.rejects(
+    () => svc.pushNow({ projectId, targetIds: [targetId] }),
+    (error) => error.code === 'account_not_selected',
+  )
+  const after = env.state().projects.find((project) => project.id === projectId).targets.find((item) => item.id === targetId)
+  assert.equal(after.lastPushedCommit, undefined)
+  const manualBare = await git.runGit(bare, ['rev-parse', '--verify', 'refs/heads/dev'], { allowFail: true })
+  assert.notEqual(manualBare.code, 0)
+})
+
+test('chooseDestination: ticking an account picks its repository as an auto-push destination', async (t) => {
+  const env = await setup(t)
+  const { svc, projectId, accountId } = env
+  const projectOf = (value) => value.projects.find((project) => project.id === projectId)
+  await svc.setProjectAccounts({ projectId, accountIds: [accountId], sessionId: 's1' })
+
+  // A GitHub account added without a project stays unselected until chosen.
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input.url
+    if (url === 'https://api.github.com/user') return jsonResponse(200, { login: 'osman3n', name: 'Osman' })
+    if (url === 'https://api.github.com/repos/osman3n/existing-repo') {
+      return jsonResponse(200, { id: 41, full_name: 'osman3n/existing-repo', private: true, default_branch: 'main' })
+    }
+    throw new Error(`Unexpected request ${url}`)
+  }
+  t.after(() => {
+    globalThis.fetch = originalFetch
+  })
+
+  let state = await svc.addAccount({ platform: 'github', label: 'GitHub work', username: '', token: 'gh-token', sessionId: 's1' })
+  const githubId = state.accounts.find((account) => account.label === 'GitHub work').id
+  assert.deepEqual(projectOf(state).accountIds, [accountId])
+
+  // Validation: missing choice, both choices, or an invalid name leave the project untouched.
+  await assert.rejects(() => svc.chooseDestination({ projectId, accountId: githubId }), (error) => error.code === 'invalid_input')
+  await assert.rejects(
+    () => svc.chooseDestination({ projectId, accountId: githubId, fullName: 'osman3n/existing-repo', createName: 'other' }),
+    (error) => error.code === 'invalid_input',
+  )
+  await assert.rejects(
+    () => svc.chooseDestination({ projectId, accountId: githubId, createName: '.hidden' }),
+    (error) => error.code === 'invalid_name',
+  )
+  assert.equal(projectOf(await svc.getState({ projectId, sessionId: 's1' })).targets.length, 1)
+
+  // 1. Existing repository: looked up on the provider, saved as an auto-push target, account selected.
+  state = await svc.chooseDestination({ projectId, accountId: githubId, fullName: 'osman3n/existing-repo', sessionId: 's1' })
+  let project = projectOf(state)
+  assert.deepEqual(project.accountIds, [accountId, githubId])
+  const existing = project.targets.find((target) => target.fullName === 'osman3n/existing-repo')
+  assert.ok(existing)
+  assert.equal(existing.autoPush, true)
+  assert.equal(existing.repoUrl, 'https://github.com/osman3n/existing-repo.git')
+  assert.equal(existing.create, undefined)
+
+  // Picking the same repository again reuses the target and re-enables auto-push.
+  await svc.setTargetAutoPush({ projectId, targetId: existing.id, enabled: false, sessionId: 's1' })
+  state = await svc.chooseDestination({ projectId, accountId: githubId, fullName: 'osman3n/existing-repo', sessionId: 's1' })
+  project = projectOf(state)
+  assert.equal(project.targets.filter((target) => target.fullName === 'osman3n/existing-repo').length, 1)
+  assert.equal(project.targets.find((target) => target.id === existing.id).autoPush, true)
+
+  // 2. New private repository: nothing is created yet; it is created on first push.
+  state = await svc.chooseDestination({ projectId, accountId: githubId, createName: 'fresh-project', sessionId: 's1' })
+  project = projectOf(state)
+  const created = project.targets.find((target) => target.fullName === 'osman3n/fresh-project')
+  assert.ok(created)
+  assert.equal(created.autoPush, true)
+  assert.deepEqual(created.create, { enabled: true, name: 'fresh-project', status: 'pending' })
+  assert.equal(project.targets.filter((target) => target.accountId === githubId).length, 2)
+
+  // 3. A generic account: explicit HTTPS remotes are added and the account joins the selection.
+  state = await svc.addAccount({
+    platform: 'generic',
+    label: 'Second generic',
+    serverUrl: 'https://example.test',
+    username: 'second',
+    token: 'second-token',
+    sessionId: 's1',
+  })
+  const genericId = state.accounts.find((account) => account.label === 'Second generic').id
+  assert.deepEqual(projectOf(state).accountIds, [accountId, githubId])
+  await assert.rejects(
+    () => svc.chooseDestination({ projectId, accountId: genericId, genericUrls: [] }),
+    (error) => error.code === 'invalid_input',
+  )
+  state = await svc.chooseDestination({
+    projectId,
+    accountId: genericId,
+    genericUrls: ['https://example.test/second/one.git'],
+    sessionId: 's1',
+  })
+  project = projectOf(state)
+  assert.deepEqual(project.accountIds, [accountId, githubId, genericId])
+  const genericTarget = project.targets.find((target) => target.accountId === genericId)
+  assert.equal(genericTarget.autoPush, true)
+  assert.equal(genericTarget.repoUrl, 'https://example.test/second/one.git')
+
+  // Unticking the account keeps its repositories but excludes them from the project's pushes.
+  await svc.setProjectAccounts({ projectId, accountIds: [accountId], sessionId: 's1' })
+  await assert.rejects(
+    () => svc.pushNow({ projectId, targetIds: [existing.id] }),
+    (error) => error.code === 'account_not_selected',
+  )
 })
 
 test('stored account selection is sanitised against existing accounts', async (t) => {
