@@ -6,6 +6,7 @@ import { RepositorySetupModal } from './setup'
 import { QuickSettingsModal } from './quick-settings'
 import {
   Banner,
+  BranchIcon,
   Card,
   Mark,
   OnOffSwitch,
@@ -53,6 +54,27 @@ function QuickSwitch(props: any) {
   const project = selected?.projectId
     ? (data.projects || []).find((entry: any) => entry.id === selected.projectId)
     : null
+  const projectId = project?.id || ''
+  const [branches, setBranches] = useState<string[] | null>(null)
+  const [showBranches, setShowBranches] = useState(false)
+
+  // Read existing local branches each time the popover opens so branches made
+  // outside Auto Git show up without reopening the panel.
+  useEffect(() => {
+    if (!open || !projectId) {
+      setShowBranches(false)
+      return undefined
+    }
+    let active = true
+    setBranches(null)
+    void ag.run('listBranches', { projectId }).then((result: any) => {
+      if (!active) return
+      setBranches(result && Array.isArray(result.branches) ? result.branches : [])
+    })
+    return () => {
+      active = false
+    }
+  }, [open, projectId, ag.run])
 
   useEffect(() => {
     if (!open) return undefined
@@ -109,6 +131,20 @@ function QuickSwitch(props: any) {
 
   const toggle = (method: string, payload: any) => {
     void ag.run(method, { projectId: project?.id, ...payload })
+  }
+
+  const currentBranch = selected?.currentBranch || null
+  const branchList = Array.isArray(branches) ? branches : []
+  const loadingBranches = open && Boolean(projectId) && branches === null
+  const branchOptions = currentBranch && !branchList.includes(currentBranch) ? [currentBranch, ...branchList] : branchList
+  const branchLabel = loadingBranches
+    ? t('quickLoadingBranches')
+    : currentBranch || (selected?.detached ? t('detachedLabel') : t('quickNoBranches'))
+
+  const changeBranch = async (nextBranch: string) => {
+    if (!nextBranch || !projectId || nextBranch === currentBranch || busy) return
+    const res = await ag.run('switchBranch', { projectId, branch: nextBranch })
+    if (res) setShowBranches(false)
   }
 
   let content: any
@@ -172,6 +208,49 @@ function QuickSwitch(props: any) {
           onChange: (next: boolean) => toggle('setProjectOptions', { autoPush: next }),
         }),
       ),
+      h(
+        'div',
+        { className: 'ag-pop-row ag-pop-branch' },
+        h('span', { className: 'ag-label' }, t('quickBranch')),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'ag-branch-btn',
+            'aria-haspopup': 'menu',
+            'aria-expanded': showBranches ? 'true' : 'false',
+            'aria-label': `${t('quickBranch')}: ${branchLabel}`,
+            title: t('quickBranchHint'),
+            disabled: busy || loadingBranches || branchOptions.length === 0,
+            onClick: () => setShowBranches((value: boolean) => !value),
+          },
+          h(BranchIcon, { size: 13 }),
+          h('span', { className: 'ag-branch-btn-name' }, branchLabel),
+          h('span', { className: 'ag-branch-caret', 'aria-hidden': 'true' }, showBranches ? '▴' : '▾'),
+        ),
+      ),
+      showBranches && branchOptions.length > 0
+        ? h(
+            'div',
+            { className: 'ag-branch-menu', role: 'menu', 'aria-label': t('quickBranch') },
+            branchOptions.map((branch: string) =>
+              h(
+                'button',
+                {
+                  key: branch,
+                  type: 'button',
+                  role: 'menuitemradio',
+                  'aria-checked': branch === currentBranch ? 'true' : 'false',
+                  className: 'ag-branch-opt',
+                  disabled: busy,
+                  onClick: () => void changeBranch(branch),
+                },
+                h('span', { className: 'ag-branch-opt-name' }, branch),
+                branch === currentBranch ? h('span', { className: 'ag-branch-check', 'aria-hidden': 'true' }, '✓') : null,
+              ),
+            ),
+          )
+        : null,
     )
   }
 

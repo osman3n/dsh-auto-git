@@ -456,6 +456,21 @@ export const STYLES = `
 .ag-pop-settings:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .ag-pop-settings svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
 .ag-pop-settings-chevron{margin-left:auto;color:var(--dsw-alias-label-secondary);font-size:16px;line-height:1}
+.ag-pop-branch{border-top:1px solid var(--dsw-alias-border-l1);margin-top:3px;padding-top:9px}
+.ag-branch-btn{appearance:none;display:inline-flex;align-items:center;gap:6px;max-width:200px;height:26px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:550;line-height:1;cursor:pointer;white-space:nowrap}
+.ag-branch-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.ag-branch-btn:focus-visible,.ag-branch-opt:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.ag-branch-btn:disabled{opacity:.5;cursor:not-allowed}
+.ag-branch-btn svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
+.ag-branch-btn-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-branch-caret{margin-left:1px;font-size:10px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.ag-branch-menu{display:flex;flex-direction:column;gap:1px;max-height:168px;overflow-y:auto;margin:0 0 4px;padding:4px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-base)}
+.ag-branch-opt{appearance:none;display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;cursor:pointer}
+.ag-branch-opt:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+.ag-branch-opt:disabled{opacity:.5;cursor:not-allowed}
+.ag-branch-opt[aria-checked="true"]{color:var(--dsw-alias-brand-primary);font-weight:600}
+.ag-branch-opt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-branch-check{flex:0 0 auto;font-size:12px}
 .ag-modal-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.46);backdrop-filter:blur(4px);overflow-y:auto;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5;font-family:inherit;text-align:left}
 .ag-modal-backdrop-top{z-index:10010}
 .ag-modal-backdrop *{box-sizing:border-box}

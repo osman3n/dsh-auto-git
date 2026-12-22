@@ -998,6 +998,17 @@ var __AUTO_GIT_EXPORT__ = (() => {
       h("path", { d: "M11 6v11.2a4.3 4.3 0 1 0 2 3.6V10.3h4.2a3.2 3.2 0 1 0-2.1-2.9", stroke: "var(--dsw-alias-brand-primary)", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" })
     );
   }
+  function BranchIcon(props) {
+    const size = props?.size || 14;
+    return h(
+      "svg",
+      { viewBox: "0 0 16 16", width: size, height: size, "aria-hidden": "true", fill: "none", stroke: "currentColor", strokeWidth: 1.4, strokeLinecap: "round", strokeLinejoin: "round" },
+      h("circle", { cx: 4, cy: 3.5, r: 1.6 }),
+      h("circle", { cx: 4, cy: 12.5, r: 1.6 }),
+      h("circle", { cx: 12, cy: 5.5, r: 1.6 }),
+      h("path", { d: "M4 5.1v5.8M12 7.1c0 2.4-3.5 2.4-6.5 3.2" })
+    );
+  }
   function GearIcon(props) {
     const size = props?.size || 14;
     return h(
@@ -1176,6 +1187,21 @@ var __AUTO_GIT_EXPORT__ = (() => {
 .ag-pop-settings:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .ag-pop-settings svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
 .ag-pop-settings-chevron{margin-left:auto;color:var(--dsw-alias-label-secondary);font-size:16px;line-height:1}
+.ag-pop-branch{border-top:1px solid var(--dsw-alias-border-l1);margin-top:3px;padding-top:9px}
+.ag-branch-btn{appearance:none;display:inline-flex;align-items:center;gap:6px;max-width:200px;height:26px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:7px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:550;line-height:1;cursor:pointer;white-space:nowrap}
+.ag-branch-btn:hover:not(:disabled){border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
+.ag-branch-btn:focus-visible,.ag-branch-opt:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.ag-branch-btn:disabled{opacity:.5;cursor:not-allowed}
+.ag-branch-btn svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
+.ag-branch-btn-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-branch-caret{margin-left:1px;font-size:10px;line-height:1;color:var(--dsw-alias-label-secondary)}
+.ag-branch-menu{display:flex;flex-direction:column;gap:1px;max-height:168px;overflow-y:auto;margin:0 0 4px;padding:4px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-base)}
+.ag-branch-opt{appearance:none;display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;line-height:1.4;text-align:left;cursor:pointer}
+.ag-branch-opt:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+.ag-branch-opt:disabled{opacity:.5;cursor:not-allowed}
+.ag-branch-opt[aria-checked="true"]{color:var(--dsw-alias-brand-primary);font-weight:600}
+.ag-branch-opt-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ag-branch-check{flex:0 0 auto;font-size:12px}
 .ag-modal-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.46);backdrop-filter:blur(4px);overflow-y:auto;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5;font-family:inherit;text-align:left}
 .ag-modal-backdrop-top{z-index:10010}
 .ag-modal-backdrop *{box-sizing:border-box}
@@ -3380,6 +3406,24 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const data = ag.data;
     const selected = data?.selected || null;
     const project = selected?.projectId ? (data.projects || []).find((entry) => entry.id === selected.projectId) : null;
+    const projectId = project?.id || "";
+    const [branches, setBranches] = useState(null);
+    const [showBranches, setShowBranches] = useState(false);
+    useEffect(() => {
+      if (!open || !projectId) {
+        setShowBranches(false);
+        return void 0;
+      }
+      let active = true;
+      setBranches(null);
+      void ag.run("listBranches", { projectId }).then((result) => {
+        if (!active) return;
+        setBranches(result && Array.isArray(result.branches) ? result.branches : []);
+      });
+      return () => {
+        active = false;
+      };
+    }, [open, projectId, ag.run]);
     useEffect(() => {
       if (!open) return void 0;
       const place = () => {
@@ -3424,6 +3468,16 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const showSettings = Boolean(project && selected?.inGit && !selected?.forgotten);
     const toggle = (method, payload) => {
       void ag.run(method, { projectId: project?.id, ...payload });
+    };
+    const currentBranch = selected?.currentBranch || null;
+    const branchList = Array.isArray(branches) ? branches : [];
+    const loadingBranches = open && Boolean(projectId) && branches === null;
+    const branchOptions = currentBranch && !branchList.includes(currentBranch) ? [currentBranch, ...branchList] : branchList;
+    const branchLabel = loadingBranches ? t("quickLoadingBranches") : currentBranch || (selected?.detached ? t("detachedLabel") : t("quickNoBranches"));
+    const changeBranch = async (nextBranch) => {
+      if (!nextBranch || !projectId || nextBranch === currentBranch || busy) return;
+      const res = await ag.run("switchBranch", { projectId, branch: nextBranch });
+      if (res) setShowBranches(false);
     };
     let content;
     if (!data) {
@@ -3483,7 +3537,48 @@ var __AUTO_GIT_EXPORT__ = (() => {
             label: t("autoPush"),
             onChange: (next) => toggle("setProjectOptions", { autoPush: next })
           })
-        )
+        ),
+        h(
+          "div",
+          { className: "ag-pop-row ag-pop-branch" },
+          h("span", { className: "ag-label" }, t("quickBranch")),
+          h(
+            "button",
+            {
+              type: "button",
+              className: "ag-branch-btn",
+              "aria-haspopup": "menu",
+              "aria-expanded": showBranches ? "true" : "false",
+              "aria-label": `${t("quickBranch")}: ${branchLabel}`,
+              title: t("quickBranchHint"),
+              disabled: busy || loadingBranches || branchOptions.length === 0,
+              onClick: () => setShowBranches((value) => !value)
+            },
+            h(BranchIcon, { size: 13 }),
+            h("span", { className: "ag-branch-btn-name" }, branchLabel),
+            h("span", { className: "ag-branch-caret", "aria-hidden": "true" }, showBranches ? "\u25B4" : "\u25BE")
+          )
+        ),
+        showBranches && branchOptions.length > 0 ? h(
+          "div",
+          { className: "ag-branch-menu", role: "menu", "aria-label": t("quickBranch") },
+          branchOptions.map(
+            (branch) => h(
+              "button",
+              {
+                key: branch,
+                type: "button",
+                role: "menuitemradio",
+                "aria-checked": branch === currentBranch ? "true" : "false",
+                className: "ag-branch-opt",
+                disabled: busy,
+                onClick: () => void changeBranch(branch)
+              },
+              h("span", { className: "ag-branch-opt-name" }, branch),
+              branch === currentBranch ? h("span", { className: "ag-branch-check", "aria-hidden": "true" }, "\u2713") : null
+            )
+          )
+        ) : null
       );
     }
     return h(
