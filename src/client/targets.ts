@@ -45,6 +45,12 @@ export function TargetsSection(props: any) {
   const working: any = busy
   const accounts: any[] = Array.isArray(data.accounts) ? data.accounts : []
   const projectId: string = project?.id || ''
+  // Projects saved before this selection existed carry no accountIds and use every account.
+  const selectedAccountIds: string[] = Array.isArray(project?.accountIds)
+    ? project.accountIds
+    : accounts.map((account) => account.id)
+  const selectedAccountKey = selectedAccountIds.join('\u0000')
+  const selectedAccounts = accounts.filter((account) => selectedAccountIds.includes(account.id))
   // The in-header settings dialog starts with just the essentials and reveals
   // the account/repository forms only when the user asks for them.
   const [showAccountForm, setShowAccountForm] = useState(!compact)
@@ -74,14 +80,15 @@ export function TargetsSection(props: any) {
   const [selectedTargets, setSelectedTargets] = useState<string[]>([])
   const [pushResults, setPushResults] = useState<any[]>([])
 
-  const targetAccount = accounts.find((account) => account.id === targetAccountId)
+  // Only accounts ticked for this project can be used by the add-repository wizard.
+  const targetAccount = selectedAccounts.find((account) => account.id === targetAccountId)
   const generic = targetAccount?.platform === 'generic'
 
   useEffect(() => {
-    if (!accounts.some((account) => account.id === targetAccountId)) {
-      setTargetAccountId(accounts[0]?.id || '')
+    if (!selectedAccounts.some((account) => account.id === targetAccountId)) {
+      setTargetAccountId(selectedAccounts[0]?.id || '')
     }
-  }, [accounts, targetAccountId])
+  }, [accounts, selectedAccountKey, targetAccountId])
 
   useEffect(() => {
     setRepos([])
@@ -161,6 +168,15 @@ export function TargetsSection(props: any) {
       setDeleteAccountId(null)
       setNotice({ kind: 'ok', text: t('accountDeleted') })
     }
+  }
+
+  const toggleAccountSelected = async (accountId: string, next: boolean) => {
+    if (working) return
+    const chosen = new Set(selectedAccountIds)
+    if (next) chosen.add(accountId)
+    else chosen.delete(accountId)
+    const accountIds = accounts.map((account) => account.id).filter((id) => chosen.has(id))
+    await run('setProjectAccounts', { projectId, accountIds })
   }
 
   const loadRepos = async () => {
@@ -257,9 +273,11 @@ export function TargetsSection(props: any) {
           accounts.map((account) => {
             const isEditing = tokenEditId === account.id
             const isDeleting = deleteAccountId === account.id
+            const isSelected = selectedAccountIds.includes(account.id)
+            const accountName = account.label || account.username || ''
             return h(
               'div',
-              { key: account.id, className: 'ag-target' },
+              { key: account.id, className: `ag-target ag-account-row${isSelected ? '' : ' ag-account-off'}` },
               h(
                 'div',
                 { className: 'ag-target-head' },
@@ -269,8 +287,21 @@ export function TargetsSection(props: any) {
                   h(
                     'div',
                     { className: 'ag-target-title' },
-                    h('strong', null, account.label || account.username || ''),
+                    h(
+                      'label',
+                      { className: 'ag-account-pick', htmlFor: `ag-account-select-${account.id}` },
+                      h('input', {
+                        id: `ag-account-select-${account.id}`,
+                        type: 'checkbox',
+                        checked: isSelected,
+                        disabled: Boolean(working),
+                        'aria-label': `${t('accountSelect')}: ${accountName}`,
+                        onChange: (event: any) => void toggleAccountSelected(account.id, Boolean(event.target.checked)),
+                      }),
+                      h('strong', null, accountName),
+                    ),
                     h('span', { className: 'ag-tag' }, codeText(t, 'platform_', account.platform, String(account.platform || ''))),
+                    !isSelected ? h('span', { className: 'ag-tag ag-tag-off' }, t('accountNotSelectedTag')) : null,
                   ),
                   h(
                     'div',
@@ -379,6 +410,7 @@ export function TargetsSection(props: any) {
             )
           }),
         ),
+    accounts.length > 0 ? h('p', { className: 'ag-hint' }, t('accountSelectHint')) : null,
     compact
       ? h(
           'div',
@@ -587,6 +619,9 @@ export function TargetsSection(props: any) {
                 ),
               ),
               note ? h('div', { className: 'ag-target-note' }, note) : null,
+              !selectedAccountIds.includes(target.accountId)
+                ? h('div', { className: 'ag-target-note ag-target-note-warn' }, t('targetAccountNotSelected'))
+                : null,
               err ? h('div', { className: 'ag-inline-error' }, errorText(t, err)) : null,
               target.lastPushedCommit
                 ? h('div', { className: 'ag-target-note ag-mono' }, `${t('targetLastPushed')}${String(target.lastPushedCommit).slice(0, 8)}`)
@@ -751,6 +786,12 @@ export function TargetsSection(props: any) {
         { title: t('wizardTitle') },
       h('div', { className: 'ag-empty' }, t('wizardNoAccount')),
     )
+  } else if (selectedAccounts.length === 0) {
+    wizard = h(
+      Card,
+      { title: compact ? undefined : t('wizardTitle') },
+      h('div', { className: 'ag-empty' }, t('wizardNoSelectedAccount')),
+    )
   } else {
     const targetAccountChoices = h(
       'div',
@@ -765,7 +806,7 @@ export function TargetsSection(props: any) {
           disabled: working,
           onChange: (event: any) => setTargetAccountId(event.target.value),
         },
-        accounts.map((account) =>
+        selectedAccounts.map((account) =>
           h(
             'option',
             { key: account.id, value: account.id },

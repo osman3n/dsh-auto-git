@@ -8,6 +8,7 @@
 - **Value-first commits.** Tiny edits, failed or aborted turns, no-op changes, and sensitive files are skipped. A qualified turn is judged by a separate model before anything is committed.
 - **Quiet by design.** No messages, tools, or instructions are injected into the main conversation. Your chat model and its context stay untouched.
 - **Choose the destination.** Connect GitHub, GitLab, Gitea, or any HTTPS Git remote. Add several accounts and push one project to multiple repositories.
+- **Pick the accounts per project.** Tick the Git accounts Auto Git may use in **Settings → Git accounts**. Unticked accounts are skipped by automatic pushes and hidden when adding a repository; manual **Push now** still works on every existing target.
 - **Per-target auto-push.** Pick which destinations receive automatic pushes. Leave the others for manual **Push now** updates.
 - **Branches and models on your terms.** Track one local branch per project, switch branches from settings, and choose the judgment model and its reasoning effort.
 - **Guided setup.** Turn a non-Git folder into a repository with a suggested name, visibility, branch, account, and model — all in one dialog. Detected GitHub CLI accounts are ready to pick; more accounts can be added inline.

@@ -4,7 +4,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { git, service } from './.build/testing.mjs'
+import { git, service, store } from './.build/testing.mjs'
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const stdoutText = (result) => result.stdout.toString('utf8')
@@ -280,6 +280,111 @@ test('auto push honours individual target switches and master switch', async (t)
   assert.equal(record.pushes?.length ?? 0, 0)
   const target = env.state().projects.find((project) => project.id === projectId).targets.find((item) => item.id === targetId)
   assert.equal(target.lastPushedCommit, undefined)
+})
+
+test('per-project account selection: defaults to all accounts, supports multi-select, validates, and cleans up on delete', async (t) => {
+  const env = await setup(t)
+  const { svc, projectId, accountId } = env
+  const projectOf = (value) => value.projects.find((project) => project.id === projectId)
+
+  // Existing projects keep using every account until the user chooses.
+  let state = await svc.getState({ projectId, sessionId: 's1' })
+  assert.deepEqual(projectOf(state).accountIds, [accountId])
+
+  state = await svc.addAccount({
+    platform: 'generic',
+    label: 'Second account',
+    serverUrl: 'https://example.test',
+    username: 'second',
+    token: 'second-token',
+    projectId,
+    sessionId: 's1',
+  })
+  const secondId = state.accounts.find((account) => account.label === 'Second account').id
+  assert.deepEqual(projectOf(state).accountIds, [accountId, secondId])
+
+  // Multi-select, normalised to the account list order regardless of payload order.
+  state = await svc.setProjectAccounts({ projectId, accountIds: [secondId, accountId], sessionId: 's1' })
+  assert.deepEqual(projectOf(state).accountIds, [accountId, secondId])
+  assert.deepEqual(env.state().projects.find((project) => project.id === projectId).accountIds, [accountId, secondId])
+
+  // Subset, and duplicate ids collapse.
+  state = await svc.setProjectAccounts({ projectId, accountIds: [secondId, secondId], sessionId: 's1' })
+  assert.deepEqual(projectOf(state).accountIds, [secondId])
+
+  await assert.rejects(
+    () => svc.setProjectAccounts({ projectId, accountIds: ['missing-account'], sessionId: 's1' }),
+    (error) => error.code === 'account_not_found',
+  )
+  await assert.rejects(
+    () => svc.setProjectAccounts({ projectId, accountIds: secondId, sessionId: 's1' }),
+    (error) => error.code === 'invalid_input',
+  )
+  await assert.rejects(
+    () => svc.setProjectAccounts({ projectId: 'missing-project', accountIds: [] }),
+    (error) => error.code === 'project_not_found',
+  )
+  assert.deepEqual(projectOf(await svc.getState({ projectId, sessionId: 's1' })).accountIds, [secondId])
+
+  // Deleting an account drops it from an explicit selection.
+  state = await svc.setProjectAccounts({ projectId, accountIds: [accountId, secondId], sessionId: 's1' })
+  state = await svc.deleteAccount({ accountId: secondId, projectId, sessionId: 's1' })
+  assert.deepEqual(projectOf(state).accountIds, [accountId])
+})
+
+test('auto push skips accounts not selected for the project while the valuable commit still happens', async (t) => {
+  const env = await setup(t)
+  const { repo, bare, svc, session, projectId, targetId } = env
+  let state = await svc.setProjectAccounts({ projectId, accountIds: [], sessionId: 's1' })
+  state = await svc.getState({ projectId, sessionId: 's1' })
+  assert.ok(state.selected.warnings.includes('no_accounts_selected'))
+
+  env.emit(session, { type: 'turn/start', seq: 70, data: { turn: 1 } })
+  await waitFor(() => svc.attempts.size === 1, 'turn baseline')
+  await write(repo, 'unselected.txt', 'valuable but not pushed\n')
+  env.addTurnChanges('s1', 1, 71, [{ path: 'unselected.txt', lines: ['valuable but not pushed'] }])
+  env.emit(session, { type: 'turn/end', seq: 72, data: { turn: 1, reason: { kind: 'completed' } } })
+  const record = await waitFor(
+    () => env.svc.store.history.find((item) => item.status === 'committed'),
+    'auto commit with account unselected',
+  )
+  assert.equal(record.pushes?.length ?? 0, 0)
+  const pushed = await git.runGit(bare, ['rev-parse', '--verify', 'refs/heads/dev'], { allowFail: true })
+  assert.notEqual(pushed.code, 0)
+  const target = env.state().projects.find((project) => project.id === projectId).targets.find((item) => item.id === targetId)
+  assert.equal(target.lastPushedCommit, undefined)
+  assert.equal(target.autoPush, true)
+  // The target is still pushable manually: an explicit push ignores the selection.
+  const manual = await svc.pushNow({ projectId, targetIds: [targetId] })
+  assert.equal(manual.results.length, 1)
+  assert.equal(manual.results[0].status, 'synced')
+})
+
+test('stored account selection is sanitised against existing accounts', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'auto-git-store-'))
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 80 }))
+  const accounts = [
+    { id: 'a1', platform: 'github', label: 'One', serverUrl: '', username: 'one', credentialId: 'c1' },
+    { id: 'a2', platform: 'gitlab', label: 'Two', serverUrl: '', username: 'two', credentialId: 'c2' },
+  ]
+  await writeFile(
+    path.join(dir, 'state.json'),
+    JSON.stringify({
+      version: 1,
+      masterEnabled: false,
+      model: null,
+      accounts,
+      projects: [
+        { id: 'p1', root: dir, enabled: false, activeBranch: null, targets: [], accountIds: ['a2', 'a2', 'ghost', 7] },
+        { id: 'p2', root: dir, enabled: false, activeBranch: null, targets: [] },
+      ],
+      dismissedRoots: [],
+    }),
+  )
+  const loaded = new store.Store(dir)
+  await loaded.load()
+  assert.deepEqual(loaded.state.projects.find((project) => project.id === 'p1').accountIds, ['a2'])
+  assert.equal('accountIds' in loaded.state.projects.find((project) => project.id === 'p2'), false)
 })
 
 test('subagent sessions and non-completed turns are not auto-committed', async (t) => {

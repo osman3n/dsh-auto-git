@@ -46,6 +46,13 @@ function sanitizeState(input: any): PluginState {
       autoCommit: p.autoCommit !== false,
       autoPush: p.autoPush !== false,
       activeBranch: typeof p.activeBranch === 'string' ? p.activeBranch : null,
+      ...(Array.isArray(p.accountIds)
+        ? {
+            accountIds: [...new Set<string>(p.accountIds.filter((id: unknown): id is string => typeof id === 'string' && id.length > 0))].filter(
+              (id) => state.accounts.some((account) => account.id === id),
+            ),
+          }
+        : {}),
       targets: asArray<any>(p.targets)
         .filter((t) => t && typeof t.id === 'string' && typeof t.accountId === 'string')
         .map((t) => ({

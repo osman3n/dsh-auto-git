@@ -59,6 +59,11 @@ export interface Project {
   autoPush: boolean
   activeBranch: string | null
   targets: Target[]
+  /**
+   * Accounts the user chose to use for this project. Undefined means every
+   * account (the pre-selection default); an empty list means none.
+   */
+  accountIds?: string[]
 }
 
 export interface PluginState {

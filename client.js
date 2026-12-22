@@ -53,6 +53,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     "removeTarget",
     "toggleProject",
     "setProjectOptions",
+    "setProjectAccounts",
     "bindCurrentBranch",
     "listBranches",
     "switchBranch",
@@ -214,7 +215,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     "reason_model_unavailable": "The selected judgment model is unavailable.",
     "reason_missing_identity": "Git has no author identity configured for this repository.",
     "warning_auto_push_off": "Auto-push is off. Valuable commits will stay local until you push them manually.",
-    "warning_no_auto_targets": "No target is marked \u201CAuto-push\u201D. Valuable commits will wait for a manual push.",
+    "warning_no_auto_targets": "No target on a selected account is marked \u201CAuto-push\u201D. Valuable commits will wait for a manual push.",
+    "warning_no_accounts_selected": "No Git account is selected for this project. Automatic pushes are skipped.",
     "warning_no_targets": "No push targets are configured yet.",
     "block_no_active_branch": "Track a local branch first.",
     "block_no_head": "Create the first commit with normal Git first.",
@@ -375,6 +377,10 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickNoBranches: "No local branches",
     quickAccountsTitle: "Git accounts",
     quickAccountsEmpty: "No accounts yet.",
+    accountSelectHint: "Tick the accounts Auto Git may use for this project. Only ticked accounts receive automatic pushes and appear when adding a repository.",
+    accountNotSelectedTag: "Not used",
+    wizardNoSelectedAccount: "No account is selected for this project. Tick an account in Git accounts above, then add a repository.",
+    targetAccountNotSelected: "Account not selected for this project \u2014 automatic pushes skip this target.",
     quickReposTitle: "Repositories",
     quickReposEmpty: "No repositories yet.",
     quickAddAccount: "Add account",
@@ -543,7 +549,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     "reason_model_unavailable": "\u6240\u9009\u7684\u5224\u65AD\u6A21\u578B\u5F53\u524D\u4E0D\u53EF\u7528\u3002",
     "reason_missing_identity": "\u6B64\u4ED3\u5E93\u6CA1\u6709\u914D\u7F6E Git \u4F5C\u8005\u4FE1\u606F\u3002",
     "warning_auto_push_off": "\u81EA\u52A8\u63A8\u9001\u5DF2\u5173\u95ED\uFF0C\u6709\u4EF7\u503C\u7684\u63D0\u4EA4\u4F1A\u7559\u5728\u672C\u5730\uFF0C\u7B49\u5F85\u624B\u52A8\u63A8\u9001\u3002",
-    "warning_no_auto_targets": "\u6CA1\u6709\u76EE\u6807\u6807\u8BB0\u4E3A\u201C\u81EA\u52A8\u63A8\u9001\u201D\uFF0C\u6709\u4EF7\u503C\u7684\u63D0\u4EA4\u4F1A\u7B49\u5F85\u624B\u52A8\u63A8\u9001\u3002",
+    "warning_no_auto_targets": "\u6240\u9009\u8D26\u53F7\u4E0B\u6CA1\u6709\u6807\u8BB0\u4E3A\u201C\u81EA\u52A8\u63A8\u9001\u201D\u7684\u76EE\u6807\uFF0C\u6709\u4EF7\u503C\u7684\u63D0\u4EA4\u4F1A\u7B49\u5F85\u624B\u52A8\u63A8\u9001\u3002",
+    "warning_no_accounts_selected": "\u6B64\u9879\u76EE\u6CA1\u6709\u9009\u62E9\u4EFB\u4F55 Git \u8D26\u53F7\uFF0C\u81EA\u52A8\u63A8\u9001\u4F1A\u88AB\u8DF3\u8FC7\u3002",
     "warning_no_targets": "\u8FD8\u6CA1\u6709\u914D\u7F6E\u63A8\u9001\u76EE\u6807\u3002",
     "block_no_active_branch": "\u8BF7\u5148\u8DDF\u8E2A\u4E00\u4E2A\u672C\u5730\u5206\u652F\u3002",
     "block_no_head": "\u8BF7\u5148\u7528\u666E\u901A Git \u521B\u5EFA\u9996\u4E2A\u63D0\u4EA4\u3002",
@@ -704,6 +711,10 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickNoBranches: "\u6CA1\u6709\u672C\u5730\u5206\u652F",
     quickAccountsTitle: "Git \u8D26\u53F7",
     quickAccountsEmpty: "\u8FD8\u6CA1\u6709\u8D26\u53F7\u3002",
+    accountSelectHint: "\u52FE\u9009 Auto Git \u5728\u6B64\u9879\u76EE\u4E2D\u53EF\u4EE5\u4F7F\u7528\u7684\u8D26\u53F7\u3002\u53EA\u6709\u52FE\u9009\u7684\u8D26\u53F7\u4F1A\u88AB\u81EA\u52A8\u63A8\u9001\uFF0C\u6DFB\u52A0\u4ED3\u5E93\u65F6\u4E5F\u53EA\u663E\u793A\u8FD9\u4E9B\u8D26\u53F7\u3002",
+    accountNotSelectedTag: "\u672A\u4F7F\u7528",
+    wizardNoSelectedAccount: "\u6B64\u9879\u76EE\u8FD8\u6CA1\u6709\u52FE\u9009\u4EFB\u4F55\u8D26\u53F7\u3002\u8BF7\u5148\u5728\u4E0A\u65B9 Git \u8D26\u53F7\u4E2D\u52FE\u9009\u8981\u4F7F\u7528\u7684\u8D26\u53F7\uFF0C\u518D\u6DFB\u52A0\u4ED3\u5E93\u3002",
+    targetAccountNotSelected: "\u6B64\u9879\u76EE\u672A\u9009\u62E9\u8BE5\u8D26\u53F7\uFF0C\u81EA\u52A8\u63A8\u9001\u4F1A\u8DF3\u8FC7\u8FD9\u4E2A\u76EE\u6807\u3002",
     quickReposTitle: "\u4ED3\u5E93",
     quickReposEmpty: "\u8FD8\u6CA1\u6709\u4ED3\u5E93\u3002",
     quickAddAccount: "\u6DFB\u52A0\u8D26\u53F7",
@@ -1132,6 +1143,12 @@ var __AUTO_GIT_EXPORT__ = (() => {
 .ag-target-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--dsw-alias-border-l1)}
 .ag-inline-toggle{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary)}
 .ag-target-note{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.5}
+.ag-target-note-warn{color:var(--dsw-alias-state-warn-primary)}
+.ag-account-pick{display:inline-flex;align-items:center;gap:7px;cursor:pointer;min-width:0}
+.ag-account-pick input{accent-color:var(--dsw-alias-brand-primary);margin:0;flex:0 0 auto;cursor:pointer}
+.ag-account-pick input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.ag-account-off .ag-account-pick strong{color:var(--dsw-alias-label-secondary)}
+.ag-tag-off{color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 12%,transparent)}
 .ag-inline-error{font-size:12px;line-height:1.5;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}
 .ag-inline-ok{font-size:12px;line-height:1.5;color:var(--dsw-alias-state-success-primary)}
 .ag-check-list{display:flex;flex-direction:column;gap:2px;max-height:260px;overflow-y:auto;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:5px;background:var(--dsw-alias-bg-base)}
@@ -2483,6 +2500,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const working = busy;
     const accounts = Array.isArray(data.accounts) ? data.accounts : [];
     const projectId = project?.id || "";
+    const selectedAccountIds = Array.isArray(project?.accountIds) ? project.accountIds : accounts.map((account) => account.id);
+    const selectedAccountKey = selectedAccountIds.join("\0");
+    const selectedAccounts = accounts.filter((account) => selectedAccountIds.includes(account.id));
     const [showAccountForm, setShowAccountForm] = useState(!compact);
     const [showTargetForm, setShowTargetForm] = useState(!compact);
     const [platform, setPlatform] = useState("github");
@@ -2503,13 +2523,13 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const [confirmTargetId, setConfirmTargetId] = useState(null);
     const [selectedTargets, setSelectedTargets] = useState([]);
     const [pushResults, setPushResults] = useState([]);
-    const targetAccount = accounts.find((account) => account.id === targetAccountId);
+    const targetAccount = selectedAccounts.find((account) => account.id === targetAccountId);
     const generic = targetAccount?.platform === "generic";
     useEffect(() => {
-      if (!accounts.some((account) => account.id === targetAccountId)) {
-        setTargetAccountId(accounts[0]?.id || "");
+      if (!selectedAccounts.some((account) => account.id === targetAccountId)) {
+        setTargetAccountId(selectedAccounts[0]?.id || "");
       }
-    }, [accounts, targetAccountId]);
+    }, [accounts, selectedAccountKey, targetAccountId]);
     useEffect(() => {
       setRepos([]);
       setReposLoaded(false);
@@ -2581,6 +2601,14 @@ var __AUTO_GIT_EXPORT__ = (() => {
         setDeleteAccountId(null);
         setNotice({ kind: "ok", text: t("accountDeleted") });
       }
+    };
+    const toggleAccountSelected = async (accountId, next) => {
+      if (working) return;
+      const chosen = new Set(selectedAccountIds);
+      if (next) chosen.add(accountId);
+      else chosen.delete(accountId);
+      const accountIds = accounts.map((account) => account.id).filter((id) => chosen.has(id));
+      await run("setProjectAccounts", { projectId, accountIds });
     };
     const loadRepos = async () => {
       if (working || !targetAccount || generic) return;
@@ -2659,9 +2687,11 @@ var __AUTO_GIT_EXPORT__ = (() => {
         accounts.map((account) => {
           const isEditing = tokenEditId === account.id;
           const isDeleting = deleteAccountId === account.id;
+          const isSelected = selectedAccountIds.includes(account.id);
+          const accountName = account.label || account.username || "";
           return h(
             "div",
-            { key: account.id, className: "ag-target" },
+            { key: account.id, className: `ag-target ag-account-row${isSelected ? "" : " ag-account-off"}` },
             h(
               "div",
               { className: "ag-target-head" },
@@ -2671,8 +2701,21 @@ var __AUTO_GIT_EXPORT__ = (() => {
                 h(
                   "div",
                   { className: "ag-target-title" },
-                  h("strong", null, account.label || account.username || ""),
-                  h("span", { className: "ag-tag" }, codeText(t, "platform_", account.platform, String(account.platform || "")))
+                  h(
+                    "label",
+                    { className: "ag-account-pick", htmlFor: `ag-account-select-${account.id}` },
+                    h("input", {
+                      id: `ag-account-select-${account.id}`,
+                      type: "checkbox",
+                      checked: isSelected,
+                      disabled: Boolean(working),
+                      "aria-label": `${t("accountSelect")}: ${accountName}`,
+                      onChange: (event) => void toggleAccountSelected(account.id, Boolean(event.target.checked))
+                    }),
+                    h("strong", null, accountName)
+                  ),
+                  h("span", { className: "ag-tag" }, codeText(t, "platform_", account.platform, String(account.platform || ""))),
+                  !isSelected ? h("span", { className: "ag-tag ag-tag-off" }, t("accountNotSelectedTag")) : null
                 ),
                 h(
                   "div",
@@ -2775,6 +2818,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
           );
         })
       ),
+      accounts.length > 0 ? h("p", { className: "ag-hint" }, t("accountSelectHint")) : null,
       compact ? h(
         "div",
         { className: "ag-inline-row" },
@@ -2960,6 +3004,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
               )
             ),
             note ? h("div", { className: "ag-target-note" }, note) : null,
+            !selectedAccountIds.includes(target.accountId) ? h("div", { className: "ag-target-note ag-target-note-warn" }, t("targetAccountNotSelected")) : null,
             err ? h("div", { className: "ag-inline-error" }, errorText(t, err)) : null,
             target.lastPushedCommit ? h("div", { className: "ag-target-note ag-mono" }, `${t("targetLastPushed")}${String(target.lastPushedCommit).slice(0, 8)}`) : null,
             confirming ? h(
@@ -3103,6 +3148,12 @@ var __AUTO_GIT_EXPORT__ = (() => {
         { title: t("wizardTitle") },
         h("div", { className: "ag-empty" }, t("wizardNoAccount"))
       );
+    } else if (selectedAccounts.length === 0) {
+      wizard = h(
+        Card,
+        { title: compact ? void 0 : t("wizardTitle") },
+        h("div", { className: "ag-empty" }, t("wizardNoSelectedAccount"))
+      );
     } else {
       const targetAccountChoices = h(
         "div",
@@ -3117,7 +3168,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
             disabled: working,
             onChange: (event) => setTargetAccountId(event.target.value)
           },
-          accounts.map(
+          selectedAccounts.map(
             (account) => h(
               "option",
               { key: account.id, value: account.id },

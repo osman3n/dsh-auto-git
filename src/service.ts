@@ -205,6 +205,17 @@ export class AutoGitService {
     return account
   }
 
+  /** Accounts this project may use; an unset selection means every account. */
+  private selectedAccountIds(project: Project): string[] {
+    const accounts = this.store.state.accounts
+    if (!project.accountIds) return accounts.map((account) => account.id)
+    return accounts.filter((account) => project.accountIds!.includes(account.id)).map((account) => account.id)
+  }
+
+  private isAccountSelected(project: Project, accountId: string): boolean {
+    return !project.accountIds || project.accountIds.includes(accountId)
+  }
+
   private async ensureProject(root: string): Promise<{ project: Project | null; created: boolean }> {
     const existing = this.store.state.projects.find((item) => samePath(item.root, root))
     if (existing) return { project: existing, created: false }
@@ -406,7 +417,8 @@ export class AutoGitService {
         if (!identity) reasons.push('missing_identity')
       }
       if (!project.autoPush) warnings.push('auto_push_off')
-      else if (!project.targets.some((target) => target.autoPush)) warnings.push('no_auto_targets')
+      else if (this.selectedAccountIds(project).length === 0) warnings.push('no_accounts_selected')
+      else if (!project.targets.some((target) => target.autoPush && this.isAccountSelected(project, target.accountId))) warnings.push('no_auto_targets')
       if (project.targets.length === 0) warnings.push('no_targets')
     }
 
@@ -535,7 +547,10 @@ export class AutoGitService {
       modelAvailable,
       models,
       accounts: state.accounts.map((account) => this.accountView(account)),
-      projects: JSON.parse(JSON.stringify(state.projects)) as Project[],
+      projects: (JSON.parse(JSON.stringify(state.projects)) as Project[]).map((project) => ({
+        ...project,
+        accountIds: this.selectedAccountIds(project),
+      })),
       selected,
       history: JSON.parse(JSON.stringify(historyScope.slice(0, 100))) as HistoryRecord[],
       historyTotal: historyScope.length,
@@ -790,7 +805,10 @@ export class AutoGitService {
     }
     this.store.mutate((state) => {
       state.accounts = state.accounts.filter((item) => item.id !== account.id)
-      for (const project of state.projects) project.targets = project.targets.filter((target) => target.accountId !== account.id)
+      for (const project of state.projects) {
+        project.targets = project.targets.filter((target) => target.accountId !== account.id)
+        if (project.accountIds) project.accountIds = project.accountIds.filter((id) => id !== account.id)
+      }
     })
     await this.store.save()
     return this.getState({ projectId: payload?.projectId, sessionId: payload?.sessionId })
@@ -1006,6 +1024,28 @@ export class AutoGitService {
       const current = state.projects.find((item) => item.id === project.id)!
       if (autoCommit !== undefined) current.autoCommit = autoCommit
       if (autoPush !== undefined) current.autoPush = autoPush
+    })
+    await this.store.save()
+    return this.getState({ projectId: project.id, sessionId: payload?.sessionId })
+  }
+
+  /**
+   * Choose which Git accounts this project may use. Multi-select; the order is
+   * normalised to the account list order so state stays stable.
+   */
+  async setProjectAccounts(payload: any): Promise<AutoGitState> {
+    const project = this.findProject(requiredText(payload?.projectId, 'projectId'))
+    if (!Array.isArray(payload?.accountIds)) throw fail('invalid_input', 'accountIds must be an array')
+    const chosen: string[] = []
+    for (const raw of payload.accountIds) {
+      if (typeof raw !== 'string' || !raw) throw fail('invalid_input', 'Each account id must be text')
+      if (chosen.includes(raw)) continue
+      this.findAccount(raw)
+      chosen.push(raw)
+    }
+    this.store.mutate((state) => {
+      const current = state.projects.find((item) => item.id === project.id)!
+      current.accountIds = state.accounts.map((account) => account.id).filter((id) => chosen.includes(id))
     })
     await this.store.save()
     return this.getState({ projectId: project.id, sessionId: payload?.sessionId })
@@ -1730,7 +1770,9 @@ export class AutoGitService {
     const stateNow = this.store.state
     const projectNow = stateNow.projects.find((item) => item.id === attempt.repoId)
     if (stateNow.masterEnabled && projectNow?.enabled && projectNow.autoPush) {
-      const autoIds = projectNow.targets.filter((target) => target.autoPush).map((target) => target.id)
+      const autoIds = projectNow.targets
+        .filter((target) => target.autoPush && this.isAccountSelected(projectNow, target.accountId))
+        .map((target) => target.id)
       if (autoIds.length > 0) {
         this.busy.set(attempt.repoId, 'pushing')
         pushes = await this.pushTargets(attempt.repoId, attempt.branch, autoIds, commit, 'auto')
@@ -1787,6 +1829,8 @@ export class AutoGitService {
       if (mode === 'auto') {
         if (!state.masterEnabled || !project.enabled || !project.autoPush) break
         if (!target.autoPush) continue
+        // The account selection may have changed after the push ids were queued.
+        if (!this.isAccountSelected(project, target.accountId)) continue
       }
       const ready = !target.create || target.create.status === 'ready'
       if (ready && target.lastPushedCommit === commit && !target.lastError) {
