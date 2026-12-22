@@ -3420,7 +3420,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const status = needsSetup ? void 0 : selected?.status;
     const label = needsSetup ? t("quickConnectAria") : status ? `${t("quickAria")} \u2014 ${statusLabel(t, status)}` : t("quickAria");
     const busy = Boolean(ag.busy);
-    const isOn = Boolean(project?.enabled);
+    const isOn = Boolean(project?.enabled && data?.masterEnabled);
     const showSettings = Boolean(project && selected?.inGit && !selected?.forgotten);
     const toggle = (method, payload) => {
       void ag.run(method, { projectId: project?.id, ...payload });
@@ -3454,7 +3454,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
           { className: "ag-pop-row" },
           h("span", { className: "ag-label" }, t("projectControl")),
           h(OnOffSwitch, {
-            checked: Boolean(project.enabled),
+            checked: isOn,
             disabled: busy,
             label: t("projectControl"),
             onLabel: t("switchOn"),
@@ -3535,8 +3535,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
               h("p", { className: "ag-pop-title" }, t("quickTitle")),
               h("p", { className: "ag-pop-sub" }, project ? basename(project.root) : t("quickHint"))
             )
-          ),
-          selected ? h(StatusPill, { status: selected.status, t }) : null
+          )
         ),
         ag.error && data ? h(Banner, {
           kind: "error",

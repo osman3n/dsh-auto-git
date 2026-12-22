@@ -973,6 +973,7 @@ export class AutoGitService {
       if (!info.head) throw fail('no_head', 'This repository has no commit yet; create the first commit with normal Git first')
       if (operation) throw fail('git_operation', `Finish the in-progress ${operation} operation first`)
       this.store.mutate((state) => {
+        state.masterEnabled = true
         const current = state.projects.find((item) => item.id === project.id)!
         current.enabled = true
         current.activeBranch = info.branch

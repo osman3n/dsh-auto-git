@@ -133,8 +133,8 @@ async function setup(t) {
   const projectOf = (value) => value.projects.find((project) => project.id === projectId)
   const targetId = projectOf(state).targets[0].id
   await svc.setTargetAutoPush({ projectId, targetId, enabled: true, sessionId: 's1' })
-  await svc.setMaster({ enabled: true, sessionId: 's1' })
   state = await svc.toggleProject({ projectId, enabled: true, sessionId: 's1' })
+  assert.equal(state.masterEnabled, true)
   assert.equal(projectOf(state).enabled, true)
   assert.equal(projectOf(state).autoCommit, true)
   assert.equal(projectOf(state).autoPush, true)

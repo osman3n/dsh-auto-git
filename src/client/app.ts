@@ -101,9 +101,10 @@ function QuickSwitch(props: any) {
       ? `${t('quickAria')} — ${statusLabel(t, status)}`
       : t('quickAria')
   const busy = Boolean(ag.busy)
-  // The dot mirrors the project switch. Once enabled it stays green even when
-  // the global master switch or a temporary hook is holding commits back.
-  const isOn = Boolean(project?.enabled)
+  // Green means automation is actually active. Turning this project on also
+  // resumes the global master switch, so the header, the project switch and
+  // the effective status always agree.
+  const isOn = Boolean(project?.enabled && data?.masterEnabled)
   const showSettings = Boolean(project && selected?.inGit && !selected?.forgotten)
 
   const toggle = (method: string, payload: any) => {
@@ -141,7 +142,7 @@ function QuickSwitch(props: any) {
         { className: 'ag-pop-row' },
         h('span', { className: 'ag-label' }, t('projectControl')),
         h(OnOffSwitch, {
-          checked: Boolean(project.enabled),
+          checked: isOn,
           disabled: busy,
           label: t('projectControl'),
           onLabel: t('switchOn'),
@@ -225,7 +226,6 @@ function QuickSwitch(props: any) {
                 h('p', { className: 'ag-pop-sub' }, project ? basename(project.root) : t('quickHint')),
               ),
             ),
-            selected ? h(StatusPill, { status: selected.status, t }) : null,
           ),
           ag.error && data
             ? h(Banner, {
