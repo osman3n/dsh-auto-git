@@ -366,7 +366,7 @@ export function OverviewSection(props: any) {
 }
 
 export function ModelSection(props: any) {
-  const { data, selected, project, t, busy, run, refresh, setNotice } = props
+  const { data, selected, project, t, busy, run, refresh, setNotice, compact } = props
   const working = Boolean(busy)
   const selectedIndex = data.models.findIndex(
     (choice: any) => data.model && choice.provider === data.model.provider && choice.model === data.model.model,
@@ -421,7 +421,7 @@ export function ModelSection(props: any) {
 
   return h(
     Card,
-    { title: t('modelTitle'), desc: t('modelDescription') },
+    { title: t('modelTitle'), desc: t('modelDescription'), className: compact ? 'ag-quick-card' : undefined },
     data.modelConfigured && data.modelAvailable
       ? null
       : h(Banner, {

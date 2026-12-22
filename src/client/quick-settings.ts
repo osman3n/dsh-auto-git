@@ -1,4 +1,5 @@
 import { ModalShell } from './setup'
+import { ModelSection } from './overview'
 import { TargetsSection } from './targets'
 import { Banner, Card, errorText, h, useEffect, useState } from './ui'
 
@@ -104,6 +105,19 @@ export function QuickSettingsModal(props: any) {
           : null,
       ),
     ),
+    data
+      ? h(ModelSection, {
+          data,
+          selected,
+          project,
+          t,
+          busy,
+          run,
+          refresh,
+          setNotice,
+          compact: true,
+        })
+      : null,
     data
       ? h(TargetsSection, {
           data,

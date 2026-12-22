@@ -2230,7 +2230,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     return h("div", { className: "ag-stack" }, masterRow, projectCard, optionsCard, dangerCard, setupDialog);
   }
   function ModelSection(props) {
-    const { data, selected, project, t, busy, run, refresh, setNotice } = props;
+    const { data, selected, project, t, busy, run, refresh, setNotice, compact } = props;
     const working = Boolean(busy);
     const selectedIndex = data.models.findIndex(
       (choice) => data.model && choice.provider === data.model.provider && choice.model === data.model.model
@@ -2277,7 +2277,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     };
     return h(
       Card,
-      { title: t("modelTitle"), desc: t("modelDescription") },
+      { title: t("modelTitle"), desc: t("modelDescription"), className: compact ? "ag-quick-card" : void 0 },
       data.modelConfigured && data.modelAvailable ? null : h(Banner, {
         kind: "info",
         text: !data.modelConfigured ? t("modelMissingNotice") : t("modelUnavailableNotice")
@@ -3370,6 +3370,17 @@ var __AUTO_GIT_EXPORT__ = (() => {
           currentBranch && currentBranch !== activeBranch ? h("p", { className: "ag-hint" }, `${t("currentBranch")}: ${currentBranch}`) : null
         )
       ),
+      data ? h(ModelSection, {
+        data,
+        selected,
+        project,
+        t,
+        busy,
+        run,
+        refresh,
+        setNotice,
+        compact: true
+      }) : null,
       data ? h(TargetsSection, {
         data,
         selected,
