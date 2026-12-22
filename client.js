@@ -54,6 +54,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     "toggleProject",
     "setProjectOptions",
     "bindCurrentBranch",
+    "listBranches",
+    "switchBranch",
     "removeProject",
     "adoptProject",
     "setupRepository",
@@ -168,6 +170,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     masterHint: "One switch to pause or resume Auto Git for every project. It never interrupts the current chat.",
     masterOff: "Auto Git is off globally.",
     projectControl: "This project",
+    switchOn: "On",
+    switchOff: "Off",
     enableProject: "Enable for this project",
     disableProject: "Disable for this project",
     enableBlocked: "Cannot enable yet: ",
@@ -325,7 +329,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     createRepoName: "Repository name",
     createRepoNameHint: "Letters, digits, dot, underscore and hyphen; no .git suffix.",
     createButton: "Add create-on-first-push target",
-    createTargetAdded: "Everything is ready. The private repository will be created at the next push of dev.",
+    createTargetAdded: "Private repo will be created on first push.",
     creatingTarget: "Saving target\u2026",
     activityTitle: "Recent activity",
     activityDesc: "Commit history for this project, including skipped turns and manual pushes. Up to 500 records are kept locally.",
@@ -363,8 +367,28 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickAria: "Auto Git quick switch",
     quickTitle: "Auto Git",
     quickOpenSettings: "Open Auto Git settings",
+    quickSettingsButton: "Settings",
+    quickSettingsTitle: "Settings",
+    quickBranch: "Branch",
+    quickBranchHint: "Switches your local branch.",
+    quickLoadingBranches: "Loading branches\u2026",
+    quickNoBranches: "No local branches",
+    quickAccountsTitle: "Git accounts",
+    quickAccountsEmpty: "No accounts yet.",
+    quickReposTitle: "Repositories",
+    quickReposEmpty: "No repositories yet.",
+    quickAddAccount: "Add account",
+    quickAccountLabel: "Label",
+    quickToken: "Token",
+    quickTokenPlaceholder: "Paste token",
+    quickAccountDeleteConfirm: "Remove account and its targets?",
+    quickTargetDeleteConfirm: "Remove this target?",
+    quickAddRepository: "Add repository",
+    quickReposNone: "No repositories found.",
+    quickAddSelected: "Add selected",
+    quickCreateNew: "Create new",
+    quickCreateButton: "Create private repo",
     quickHint: "Quick control for this chat\u2019s project. Changes never appear in the conversation.",
-    quickManage: "Manage in Plugins \u2192 Auto Git",
     quickNoProject: "Open a chat in a Git repository to use Auto Git.",
     quickNotGit: "This chat\u2019s folder is not a Git repository.",
     quickForgotten: "Auto Git was forgotten for this project. Adopt it again in Plugins \u2192 Auto Git.",
@@ -381,6 +405,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
     err_detached: "Detached HEAD cannot be tracked. Check out a local branch first.",
     err_git_operation: "Finish the in-progress Git operation first.",
     err_branch_mismatch: "The tracked branch is not checked out.",
+    err_branch_not_found: "That local branch no longer exists.",
+    err_dirty_worktree: "Commit or stash local changes before switching branches.",
+    err_branch_switch_failed: "Could not switch branches. Check Git status and try again.",
     err_no_active_branch: "This project has no tracked branch yet.",
     err_create_unsupported: "Generic Git targets must point to existing repositories.",
     err_target_exists: "That repository is already a target of this project.",
@@ -472,6 +499,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     masterHint: "\u4E00\u4E2A\u5F00\u5173\u6682\u505C\u6216\u6062\u590D\u6240\u6709\u9879\u76EE\u7684 Auto Git\uFF0C\u4E0D\u4F1A\u6253\u65AD\u5F53\u524D\u5BF9\u8BDD\u3002",
     masterOff: "Auto Git \u5DF2\u5728\u5168\u5C40\u5173\u95ED\u3002",
     projectControl: "\u5F53\u524D\u9879\u76EE",
+    switchOn: "\u5F00",
+    switchOff: "\u5173",
     enableProject: "\u4E3A\u6B64\u9879\u76EE\u542F\u7528",
     disableProject: "\u4E3A\u6B64\u9879\u76EE\u505C\u7528",
     enableBlocked: "\u6682\u65F6\u65E0\u6CD5\u542F\u7528\uFF1A",
@@ -629,7 +658,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     createRepoName: "\u4ED3\u5E93\u540D\u79F0",
     createRepoNameHint: "\u53EA\u80FD\u4F7F\u7528\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u70B9\u3001\u4E0B\u5212\u7EBF\u548C\u8FDE\u5B57\u7B26\uFF0C\u4E0D\u8981\u5E26 .git \u540E\u7F00\u3002",
     createButton: "\u6DFB\u52A0\u201C\u9996\u6B21\u63A8\u9001\u521B\u5EFA\u4ED3\u5E93\u201D\u76EE\u6807",
-    createTargetAdded: "\u5DF2\u5C31\u7EEA\uFF1A\u4E0B\u6B21\u63A8\u9001 dev \u65F6\u4F1A\u521B\u5EFA\u8FD9\u4E2A\u79C1\u6709\u4ED3\u5E93\u3002",
+    createTargetAdded: "\u9996\u6B21\u63A8\u9001\u65F6\u4F1A\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93\u3002",
     creatingTarget: "\u6B63\u5728\u4FDD\u5B58\u76EE\u6807\u2026",
     activityTitle: "\u6700\u8FD1\u6D3B\u52A8",
     activityDesc: "\u6B64\u9879\u76EE\u7684\u63D0\u4EA4\u5386\u53F2\uFF0C\u5305\u62EC\u8DF3\u8FC7\u5224\u65AD\u7684\u56DE\u5408\u548C\u624B\u52A8\u63A8\u9001\u3002\u672C\u5730\u6700\u591A\u4FDD\u7559 500 \u6761\u8BB0\u5F55\u3002",
@@ -667,8 +696,28 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickAria: "Auto Git \u5FEB\u901F\u5F00\u5173",
     quickTitle: "Auto Git",
     quickOpenSettings: "\u6253\u5F00 Auto Git \u8BBE\u7F6E",
+    quickSettingsButton: "\u8BBE\u7F6E",
+    quickSettingsTitle: "\u8BBE\u7F6E",
+    quickBranch: "\u5206\u652F",
+    quickBranchHint: "\u4F1A\u5207\u6362\u5230\u8BE5\u672C\u5730\u5206\u652F\u3002",
+    quickLoadingBranches: "\u6B63\u5728\u8BFB\u53D6\u5206\u652F\u2026",
+    quickNoBranches: "\u6CA1\u6709\u672C\u5730\u5206\u652F",
+    quickAccountsTitle: "Git \u8D26\u53F7",
+    quickAccountsEmpty: "\u8FD8\u6CA1\u6709\u8D26\u53F7\u3002",
+    quickReposTitle: "\u4ED3\u5E93",
+    quickReposEmpty: "\u8FD8\u6CA1\u6709\u4ED3\u5E93\u3002",
+    quickAddAccount: "\u6DFB\u52A0\u8D26\u53F7",
+    quickAccountLabel: "\u5907\u6CE8",
+    quickToken: "\u4EE4\u724C",
+    quickTokenPlaceholder: "\u7C98\u8D34\u4EE4\u724C",
+    quickAccountDeleteConfirm: "\u5220\u9664\u8D26\u53F7\u53CA\u5176\u4ED3\u5E93\uFF1F",
+    quickTargetDeleteConfirm: "\u79FB\u9664\u6B64\u4ED3\u5E93\uFF1F",
+    quickAddRepository: "\u6DFB\u52A0\u4ED3\u5E93",
+    quickReposNone: "\u6CA1\u6709\u627E\u5230\u4ED3\u5E93\u3002",
+    quickAddSelected: "\u6DFB\u52A0\u6240\u9009",
+    quickCreateNew: "\u65B0\u5EFA\u4ED3\u5E93",
+    quickCreateButton: "\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93",
     quickHint: "\u5F53\u524D\u5BF9\u8BDD\u9879\u76EE\u7684\u5FEB\u6377\u63A7\u5236\u3002\u8FD9\u91CC\u7684\u6539\u52A8\u6C38\u8FDC\u4E0D\u4F1A\u51FA\u73B0\u5728\u5BF9\u8BDD\u4E2D\u3002",
-    quickManage: "\u5728 \u63D2\u4EF6 \u2192 Auto Git \u4E2D\u7BA1\u7406",
     quickNoProject: "\u5728 Git \u4ED3\u5E93\u4E2D\u6253\u5F00\u4E00\u4E2A\u5BF9\u8BDD\u540E\u5373\u53EF\u4F7F\u7528 Auto Git\u3002",
     quickNotGit: "\u5F53\u524D\u5BF9\u8BDD\u6240\u5728\u6587\u4EF6\u5939\u4E0D\u662F Git \u4ED3\u5E93\u3002",
     quickForgotten: "\u6B64\u9879\u76EE\u5DF2\u4ECE Auto Git \u4E2D\u79FB\u9664\u3002\u8BF7\u5728 \u63D2\u4EF6 \u2192 Auto Git \u4E2D\u91CD\u65B0\u52A0\u5165\u3002",
@@ -685,6 +734,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
     err_detached: "\u5206\u79BB\u7684 HEAD \u65E0\u6CD5\u8DDF\u8E2A\uFF0C\u8BF7\u5148\u68C0\u51FA\u672C\u5730\u5206\u652F\u3002",
     err_git_operation: "\u8BF7\u5148\u5B8C\u6210\u6B63\u5728\u8FDB\u884C\u7684 Git \u64CD\u4F5C\u3002",
     err_branch_mismatch: "\u88AB\u8DDF\u8E2A\u7684\u5206\u652F\u5F53\u524D\u6CA1\u6709\u68C0\u51FA\u3002",
+    err_branch_not_found: "\u8BE5\u672C\u5730\u5206\u652F\u5DF2\u4E0D\u5B58\u5728\u3002",
+    err_dirty_worktree: "\u5207\u6362\u5206\u652F\u524D\u8BF7\u5148\u63D0\u4EA4\u6216\u6682\u5B58\u672C\u5730\u6539\u52A8\u3002",
+    err_branch_switch_failed: "\u65E0\u6CD5\u5207\u6362\u5206\u652F\uFF0C\u8BF7\u68C0\u67E5 Git \u72B6\u6001\u540E\u91CD\u8BD5\u3002",
     err_no_active_branch: "\u6B64\u9879\u76EE\u8FD8\u6CA1\u6709\u8DDF\u8E2A\u5206\u652F\u3002",
     err_create_unsupported: "\u901A\u7528 Git \u76EE\u6807\u5FC5\u987B\u6307\u5411\u5DF2\u6709\u4ED3\u5E93\u3002",
     err_target_exists: "\u8BE5\u4ED3\u5E93\u5DF2\u7ECF\u662F\u8FD9\u4E2A\u9879\u76EE\u7684\u63A8\u9001\u76EE\u6807\u3002",
@@ -880,6 +932,25 @@ var __AUTO_GIT_EXPORT__ = (() => {
       h("span", { className: "ag-switch-knob" })
     );
   }
+  function OnOffSwitch(props) {
+    const { checked, onChange, disabled, label, onLabel, offLabel } = props;
+    return h(
+      "button",
+      {
+        type: "button",
+        role: "switch",
+        "aria-checked": checked ? "true" : "false",
+        "aria-label": label,
+        disabled: Boolean(disabled),
+        className: "ag-onoff",
+        onClick: () => {
+          if (!disabled) onChange(!checked);
+        }
+      },
+      h("span", { className: "ag-onoff-opt ag-onoff-off", "aria-hidden": "true" }, offLabel),
+      h("span", { className: "ag-onoff-opt ag-onoff-on", "aria-hidden": "true" }, onLabel)
+    );
+  }
   function StatusPill(props) {
     const { status, t } = props;
     return h(
@@ -925,6 +996,27 @@ var __AUTO_GIT_EXPORT__ = (() => {
       { viewBox: "0 0 28 28", width: size, height: size, "aria-hidden": "true", fill: "none" },
       h("rect", { x: 1.5, y: 1.5, width: 25, height: 25, rx: 8, fill: "var(--dsw-alias-bg-layer-2)", stroke: "var(--dsw-alias-border-l2)" }),
       h("path", { d: "M11 6v11.2a4.3 4.3 0 1 0 2 3.6V10.3h4.2a3.2 3.2 0 1 0-2.1-2.9", stroke: "var(--dsw-alias-brand-primary)", strokeWidth: 1.9, strokeLinecap: "round", strokeLinejoin: "round" })
+    );
+  }
+  function GearIcon(props) {
+    const size = props?.size || 14;
+    return h(
+      "svg",
+      {
+        viewBox: "0 0 24 24",
+        width: size,
+        height: size,
+        "aria-hidden": "true",
+        fill: "none",
+        stroke: "currentColor",
+        strokeWidth: 1.9,
+        strokeLinecap: "round",
+        strokeLinejoin: "round"
+      },
+      h("circle", { cx: 12, cy: 12, r: 3 }),
+      h("path", {
+        d: "M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.78.34h.04A1.65 1.65 0 0 0 10 3.09V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.04a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"
+      })
     );
   }
   var STYLES = `
@@ -990,6 +1082,11 @@ var __AUTO_GIT_EXPORT__ = (() => {
 .ag-switch:disabled{opacity:.42;cursor:not-allowed}
 .ag-switch-knob{display:block;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s ease}
 .ag-switch[aria-checked="true"] .ag-switch-knob{transform:translateX(17px)}
+.ag-onoff{appearance:none;display:inline-flex;align-items:center;gap:2px;flex:0 0 auto;height:28px;padding:2px;border:1px solid var(--dsw-alias-border-l2);border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;cursor:pointer}
+.ag-onoff:disabled{opacity:.42;cursor:not-allowed}
+.ag-onoff-opt{display:inline-flex;align-items:center;justify-content:center;height:22px;min-width:34px;padding:0 9px;border-radius:999px;font-weight:600;transition:background .15s ease,color .15s ease}
+.ag-onoff[aria-checked="false"] .ag-onoff-off{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base)}
+.ag-onoff[aria-checked="true"] .ag-onoff-on{background:var(--dsw-alias-state-success-primary,#16a34a);color:var(--dsw-alias-bg-base)}
 .ag-callout{display:flex;align-items:flex-start;gap:8px;justify-content:space-between;flex-wrap:wrap;border-left:3px solid var(--dsw-alias-brand-primary);border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,transparent);padding:9px 12px;margin-top:10px;font-size:12px;line-height:1.5}
 .ag-callout-warn{border-left-color:var(--dsw-alias-state-warn-primary);background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 9%,transparent)}
 .ag-callout-danger{border-left-color:var(--dsw-alias-state-error-primary);background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent)}
@@ -1055,13 +1152,13 @@ var __AUTO_GIT_EXPORT__ = (() => {
 @keyframes ag-spin{to{transform:rotate(360deg)}}
 @media (max-width:720px){.ag-root{padding:16px 13px 30px}.ag-grid-3,.ag-grid-2,.ag-form-grid{grid-template-columns:1fr}.ag-card{padding:14px}.ag-project-select{min-width:160px;flex:1}}
 
-.ag-quick{display:inline-flex;align-items:center}
+.ag-quick{display:inline-flex;align-items:center;gap:2px}
 .ag-quick-btn{appearance:none;display:inline-flex;align-items:center;gap:6px;height:28px;max-width:190px;padding:0 8px;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;line-height:1;cursor:pointer;white-space:nowrap}
 .ag-quick-btn:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-brand-primary)}
 .ag-quick-name{font-weight:600;color:var(--dsw-alias-label-primary)}
-.ag-quick-status{color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis}
-.ag-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--dsw-alias-border-l2)}
-.ag-dot[data-tone="success"]{background:var(--dsw-alias-state-success-primary)}
+.ag-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:transparent;border:1.5px solid var(--dsw-alias-label-tertiary)}
+.ag-dot[data-tone="muted"]{background:transparent;border-color:var(--dsw-alias-label-tertiary)}
+.ag-dot[data-tone="success"]{background:var(--dsw-alias-state-success-primary,#22c55e);border-color:var(--dsw-alias-state-success-primary,#22c55e);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-state-success-primary,#22c55e) 18%,transparent)}
 .ag-dot[data-tone="warn"]{background:var(--dsw-alias-state-warn-primary)}
 .ag-dot[data-tone="error"]{background:var(--dsw-alias-state-error-primary)}
 .ag-dot[data-tone="info"]{background:var(--dsw-alias-brand-primary)}
@@ -1074,8 +1171,11 @@ var __AUTO_GIT_EXPORT__ = (() => {
 .ag-pop-reasons{margin:4px 0 0;padding-left:16px;font-size:11.5px;color:var(--dsw-alias-label-secondary)}
 .ag-pop-reason{display:flex;align-items:flex-start;gap:6px;margin:2px 0;font-size:11.5px;color:var(--dsw-alias-label-secondary);line-height:1.45}
 .ag-pop-reason[data-kind="warning"]{color:var(--dsw-alias-state-warn-primary)}
-.ag-pop-footer{display:flex;flex-direction:column;gap:6px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px}
-.ag-pop-footer .ag-btn{width:100%}
+.ag-pop-settings{appearance:none;display:flex;align-items:center;gap:7px;width:100%;padding:8px 9px;border:1px solid var(--dsw-alias-border-l1);border-radius:8px;background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;font-weight:550;text-align:left;cursor:pointer}
+.ag-pop-settings:hover{border-color:var(--dsw-alias-brand-primary);background:var(--dsw-alias-bg-layer-2)}
+.ag-pop-settings:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+.ag-pop-settings svg{flex:0 0 auto;color:var(--dsw-alias-label-secondary)}
+.ag-pop-settings-chevron{margin-left:auto;color:var(--dsw-alias-label-secondary);font-size:16px;line-height:1}
 .ag-modal-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.46);backdrop-filter:blur(4px);overflow-y:auto;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.5;font-family:inherit;text-align:left}
 .ag-modal-backdrop-top{z-index:10010}
 .ag-modal-backdrop *{box-sizing:border-box}
@@ -1088,6 +1188,11 @@ var __AUTO_GIT_EXPORT__ = (() => {
 .ag-modal-close:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .ag-modal-body{padding:16px 20px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:12px}
 .ag-modal-body .ag-hint{margin-top:0}
+.ag-quick-card,.ag-compact-settings .ag-card{padding:13px 14px;border-radius:12px}
+.ag-quick-card .ag-card-head,.ag-compact-settings .ag-card-head{margin-bottom:9px}
+.ag-compact-settings{gap:10px}
+.ag-compact-settings .ag-stack{gap:10px}
+.ag-compact-settings .ag-target{padding:9px 10px;gap:6px}
 .ag-modal-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 .ag-modal .ag-banner{margin:0}
 .ag-fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
@@ -2348,9 +2453,12 @@ var __AUTO_GIT_EXPORT__ = (() => {
   }
   function TargetsSection(props) {
     const { data, selected, project, t, busy, run, refresh, setNotice } = props;
+    const compact = Boolean(props.compact);
     const working = busy;
     const accounts = Array.isArray(data.accounts) ? data.accounts : [];
     const projectId = project?.id || "";
+    const [showAccountForm, setShowAccountForm] = useState(!compact);
+    const [showTargetForm, setShowTargetForm] = useState(!compact);
     const [platform, setPlatform] = useState("github");
     const [label, setLabel] = useState("");
     const [serverUrl, setServerUrl] = useState("");
@@ -2426,6 +2534,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
         setLabel("");
         setUsername("");
         setServerUrl("");
+        if (compact) setShowAccountForm(false);
         setNotice({ kind: "ok", text: t("accountAdded") });
       }
     };
@@ -2467,6 +2576,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
         const res2 = await run("addTargets", { projectId, accountId: targetAccount.id, genericUrls: urls });
         if (res2) {
           setGenericText("");
+          if (compact) setShowTargetForm(false);
           setNotice({ kind: "ok", text: t("targetAdded") });
         }
         return;
@@ -2475,6 +2585,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
       const res = await run("addTargets", { projectId, accountId: targetAccount.id, fullNames: picked });
       if (res) {
         setPicked([]);
+        if (compact) setShowTargetForm(false);
         setNotice({ kind: "ok", text: t("targetAdded") });
       }
     };
@@ -2488,7 +2599,10 @@ var __AUTO_GIT_EXPORT__ = (() => {
         accountId: targetAccount.id,
         name: trimmedCreateName
       });
-      if (res) setNotice({ kind: "ok", text: t("createTargetAdded") });
+      if (res) {
+        if (compact) setShowTargetForm(false);
+        setNotice({ kind: "ok", text: t("createTargetAdded") });
+      }
     };
     const targetIds = (project.targets || []).map((target) => target.id);
     const validSelected = selectedTargets.filter((id) => targetIds.includes(id));
@@ -2510,10 +2624,10 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const accountsCard = h(
       Card,
       {
-        title: t("accounts"),
-        desc: t("targetsDesc")
+        title: t(compact ? "quickAccountsTitle" : "accounts"),
+        desc: compact ? void 0 : t("targetsDesc")
       },
-      accounts.length === 0 ? h("div", { className: "ag-empty" }, t("accountsEmpty")) : h(
+      accounts.length === 0 ? h("div", { className: "ag-empty" }, t(compact ? "quickAccountsEmpty" : "accountsEmpty")) : h(
         "div",
         { className: "ag-list" },
         accounts.map((account) => {
@@ -2575,7 +2689,11 @@ var __AUTO_GIT_EXPORT__ = (() => {
             isDeleting ? h(
               "div",
               { className: "ag-inline-row", style: { justifyContent: "space-between" } },
-              h("span", { className: "ag-inline-error", style: { flex: 1, minWidth: "180px" } }, t("accountDeleteConfirm")),
+              h(
+                "span",
+                { className: "ag-inline-error", style: { flex: 1, minWidth: "180px" } },
+                t(compact ? "quickAccountDeleteConfirm" : "accountDeleteConfirm")
+              ),
               h(
                 "div",
                 { className: "ag-inline-row" },
@@ -2631,11 +2749,25 @@ var __AUTO_GIT_EXPORT__ = (() => {
           );
         })
       ),
-      h("div", { className: "ag-divider" }),
-      h(
+      compact ? h(
+        "div",
+        { className: "ag-inline-row" },
+        h(
+          "button",
+          {
+            type: "button",
+            className: "ag-btn ag-btn-sm",
+            disabled: working,
+            "aria-expanded": showAccountForm,
+            onClick: () => setShowAccountForm((visible) => !visible)
+          },
+          showAccountForm ? t("cancel") : `+ ${t("quickAddAccount")}`
+        )
+      ) : h("div", { className: "ag-divider" }),
+      !compact || showAccountForm ? h(
         "form",
-        { className: "ag-form", onSubmit: addAccount },
-        h("div", { className: "ag-label" }, t("addAccount")),
+        { className: "ag-form", onSubmit: (event) => void addAccount(event) },
+        compact ? null : h("div", { className: "ag-label" }, t("addAccount")),
         h(
           "div",
           { className: "ag-form-grid" },
@@ -2662,12 +2794,12 @@ var __AUTO_GIT_EXPORT__ = (() => {
           h(
             "div",
             { className: "ag-field" },
-            h("label", { className: "ag-field-label", htmlFor: "ag-account-label" }, t("accountLabel")),
+            h("label", { className: "ag-field-label", htmlFor: "ag-account-label" }, t(compact ? "quickAccountLabel" : "accountLabel")),
             h("input", {
               id: "ag-account-label",
               className: "ag-input",
               type: "text",
-              placeholder: t("accountLabel"),
+              placeholder: t(compact ? "quickAccountLabel" : "accountLabel"),
               value: label,
               disabled: working,
               onChange: (event) => setLabel(event.target.value)
@@ -2688,7 +2820,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
               disabled: working,
               onChange: (event) => setServerUrl(event.target.value)
             }),
-            h("p", { className: "ag-hint" }, t("serverUrlHint"))
+            compact ? null : h("p", { className: "ag-hint" }, t("serverUrlHint"))
           ) : null,
           h(
             "div",
@@ -2696,7 +2828,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
             h(
               "label",
               { className: "ag-field-label", htmlFor: "ag-account-username" },
-              platform === "generic" ? t("username") : t("usernameOptional")
+              platform === "generic" || compact ? t("username") : t("usernameOptional")
             ),
             h("input", {
               id: "ag-account-username",
@@ -2704,7 +2836,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
               type: "text",
               autoComplete: "off",
               spellCheck: false,
-              placeholder: platform === "generic" ? t("username") : t("usernameOptional"),
+              placeholder: platform === "generic" || compact ? t("username") : t("usernameOptional"),
               value: username,
               disabled: working,
               onChange: (event) => setUsername(event.target.value)
@@ -2713,23 +2845,23 @@ var __AUTO_GIT_EXPORT__ = (() => {
           h(
             "div",
             { className: "ag-field", style: { gridColumn: "1 / -1" } },
-            h("label", { className: "ag-field-label", htmlFor: "ag-account-token" }, t("token")),
+            h("label", { className: "ag-field-label", htmlFor: "ag-account-token" }, t(compact ? "quickToken" : "token")),
             h("input", {
               id: "ag-account-token",
               className: "ag-input",
               type: "password",
               autoComplete: "off",
               spellCheck: false,
-              placeholder: t("tokenPlaceholder"),
+              placeholder: t(compact ? "quickTokenPlaceholder" : "tokenPlaceholder"),
               value: token,
               disabled: working,
               onChange: (event) => setToken(event.target.value)
             })
           )
         ),
-        h("p", { className: "ag-hint" }, codeText(t, "", `accountTokenHelp_${platform}`, "")),
-        platform === "generic" ? h("p", { className: "ag-hint" }, t("usernameHintGeneric")) : null,
-        h("p", { className: "ag-hint" }, t("accountTokenHint")),
+        compact ? null : h("p", { className: "ag-hint" }, codeText(t, "", `accountTokenHelp_${platform}`, "")),
+        !compact && platform === "generic" ? h("p", { className: "ag-hint" }, t("usernameHintGeneric")) : null,
+        compact ? null : h("p", { className: "ag-hint" }, t("accountTokenHint")),
         h(
           "div",
           { className: "ag-inline-row" },
@@ -2740,19 +2872,19 @@ var __AUTO_GIT_EXPORT__ = (() => {
               className: "ag-btn ag-btn-primary",
               disabled: working || !token.trim() || platform === "generic" && !username.trim()
             },
-            working === "addAccount" ? t("addingAccount") : t("addAccountButton")
+            working === "addAccount" ? t("addingAccount") : t(compact ? "quickAddAccount" : "addAccountButton")
           )
         )
-      )
+      ) : null
     );
     const projectTargets = Array.isArray(project.targets) ? project.targets : [];
     const targetsCard = h(
       Card,
       {
-        title: t("targetsProject"),
-        desc: project.activeBranch ? `${t("trackedBranch")}: ${project.activeBranch}` : t("notOnBranch")
+        title: t(compact ? "quickReposTitle" : "targetsProject"),
+        desc: compact ? void 0 : project.activeBranch ? `${t("trackedBranch")}: ${project.activeBranch}` : t("notOnBranch")
       },
-      projectTargets.length === 0 ? h("div", { className: "ag-empty" }, t("targetsEmpty")) : h(
+      projectTargets.length === 0 ? h("div", { className: "ag-empty" }, t(compact ? "quickReposEmpty" : "targetsEmpty")) : h(
         "div",
         { className: "ag-list" },
         projectTargets.map((target) => {
@@ -2788,7 +2920,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
               h(
                 "div",
                 { className: "ag-item-actions" },
-                h("span", { className: "ag-tag" }, target.autoPush ? t("autoPushTarget") : t("manualPushTag")),
+                compact ? null : h("span", { className: "ag-tag" }, target.autoPush ? t("autoPushTarget") : t("manualPushTag")),
                 !confirming ? h(
                   "button",
                   {
@@ -2807,7 +2939,11 @@ var __AUTO_GIT_EXPORT__ = (() => {
             confirming ? h(
               "div",
               { className: "ag-inline-row", style: { justifyContent: "space-between" } },
-              h("span", { className: "ag-inline-error", style: { flex: 1, minWidth: "160px" } }, t("targetRemoveConfirm")),
+              h(
+                "span",
+                { className: "ag-inline-error", style: { flex: 1, minWidth: "160px" } },
+                t(compact ? "quickTargetDeleteConfirm" : "targetRemoveConfirm")
+              ),
               h(
                 "div",
                 { className: "ag-inline-row" },
@@ -2850,11 +2986,26 @@ var __AUTO_GIT_EXPORT__ = (() => {
                   }
                 })
               ),
-              h("span", { className: "ag-hint" }, target.autoPush ? t("autoPushTarget") : t("manualPushTag"))
+              compact ? null : h("span", { className: "ag-hint" }, target.autoPush ? t("autoPushTarget") : t("manualPushTag"))
             )
           );
         })
-      )
+      ),
+      compact ? h(
+        "div",
+        { className: "ag-inline-row" },
+        accounts.length > 0 ? h(
+          "button",
+          {
+            type: "button",
+            className: "ag-btn ag-btn-sm",
+            disabled: working,
+            "aria-expanded": showTargetForm,
+            onClick: () => setShowTargetForm((visible) => !visible)
+          },
+          showTargetForm ? t("cancel") : `+ ${t("quickAddRepository")}`
+        ) : null
+      ) : null
     );
     const manualCard = h(
       Card,
@@ -2919,7 +3070,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
       )
     );
     let wizard = null;
-    if (accounts.length === 0) {
+    if (compact && (!showTargetForm || accounts.length === 0)) {
+    } else if (accounts.length === 0) {
       wizard = h(
         Card,
         { title: t("wizardTitle") },
@@ -2951,7 +3103,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
       const existing = generic ? h(
         "div",
         { className: "ag-form" },
-        h("p", { className: "ag-hint" }, t("wizardGenericHint")),
+        compact ? null : h("p", { className: "ag-hint" }, t("wizardGenericHint")),
         h(
           "div",
           { className: "ag-field" },
@@ -2976,7 +3128,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
               disabled: working || !genericText.trim(),
               onClick: addExisting
             },
-            t("addSelected")
+            t(compact ? "quickAddSelected" : "addSelected")
           )
         )
       ) : h(
@@ -2990,7 +3142,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
             { type: "button", className: "ag-btn", disabled: working, onClick: loadRepos },
             working === "reposForAccount" ? t("loadingRepos") : t("loadRepos")
           )
-        ) : repos.length === 0 ? h("div", { className: "ag-empty" }, t("reposEmpty")) : h(
+        ) : repos.length === 0 ? h("div", { className: "ag-empty" }, t(compact ? "quickReposNone" : "reposEmpty")) : h(
           "div",
           { className: "ag-form" },
           h(
@@ -3045,7 +3197,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
                 disabled: working || picked.length === 0,
                 onClick: addExisting
               },
-              t("addSelected")
+              t(compact ? "quickAddSelected" : "addSelected")
             )
           )
         )
@@ -3054,8 +3206,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
         "div",
         { className: "ag-form", style: { marginTop: "4px" } },
         h("div", { className: "ag-divider" }),
-        h("div", { className: "ag-label" }, t("createTitle")),
-        h("p", { className: "ag-hint" }, codeText(t, "", CREATE_HINTS[targetAccount.platform] || "", "")),
+        h("div", { className: "ag-label" }, t(compact ? "quickCreateNew" : "createTitle")),
+        compact ? null : h("p", { className: "ag-hint" }, codeText(t, "", CREATE_HINTS[targetAccount.platform] || "", "")),
         h(
           "div",
           { className: "ag-field" },
@@ -3071,7 +3223,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
             disabled: working,
             onChange: (event) => setCreateName(event.target.value)
           }),
-          h("p", { className: "ag-hint" }, t("createRepoNameHint"))
+          compact ? null : h("p", { className: "ag-hint" }, t("createRepoNameHint"))
         ),
         createName.trim() && !createNameValid ? h("div", { className: "ag-inline-error" }, t("err_invalid_name")) : null,
         h(
@@ -3085,13 +3237,13 @@ var __AUTO_GIT_EXPORT__ = (() => {
               disabled: working || !createAvailable || !createNameValid,
               onClick: addCreate
             },
-            working === "addCreateTarget" ? t("creatingTarget") : t("createButton")
+            working === "addCreateTarget" ? t("creatingTarget") : t(compact ? "quickCreateButton" : "createButton")
           )
         )
       ) : null;
       wizard = h(
         Card,
-        { title: t("wizardTitle") },
+        { title: compact ? void 0 : t("wizardTitle") },
         h(
           "div",
           { className: "ag-form" },
@@ -3101,12 +3253,109 @@ var __AUTO_GIT_EXPORT__ = (() => {
         )
       );
     }
-    return h("div", { className: "ag-stack" }, accountsCard, targetsCard, manualCard, wizard);
+    return compact ? h("div", { className: "ag-stack ag-compact-settings" }, accountsCard, targetsCard, wizard) : h("div", { className: "ag-stack" }, accountsCard, targetsCard, manualCard, wizard);
   }
   function accountLabel(accounts, accountId) {
     const account = accounts.find((item) => item.id === accountId);
     if (!account) return "\u2014";
     return `${account.label || account.username || ""} (@${account.username || ""})`;
+  }
+
+  // src/client/quick-settings.ts
+  function QuickSettingsModal(props) {
+    const { t, data, selected, project, busy, run, refresh, error, dismissError, onClose } = props;
+    const projectId = project?.id || "";
+    const [branches, setBranches] = useState([]);
+    const [loadingBranches, setLoadingBranches] = useState(true);
+    const [notice, setNotice] = useState(null);
+    useEffect(() => {
+      let active = true;
+      if (!projectId || typeof run !== "function") {
+        setLoadingBranches(false);
+        return () => {
+          active = false;
+        };
+      }
+      setLoadingBranches(true);
+      setBranches([]);
+      const load = async () => {
+        await run("refreshLocalAccounts", {});
+        if (!active) return;
+        const result = await run("listBranches", { projectId });
+        if (!active) return;
+        if (result && Array.isArray(result.branches)) setBranches(result.branches);
+        setLoadingBranches(false);
+      };
+      void load();
+      return () => {
+        active = false;
+      };
+    }, [projectId, run]);
+    if (!project) return null;
+    const currentBranch = selected?.currentBranch || null;
+    const activeBranch = project.activeBranch || "";
+    const working = Boolean(busy);
+    const options = activeBranch && !branches.includes(activeBranch) ? [activeBranch, ...branches] : branches;
+    const changeBranch = async (nextBranch) => {
+      if (!nextBranch || nextBranch === activeBranch || working) return;
+      setNotice(null);
+      await run("switchBranch", { projectId, branch: nextBranch });
+    };
+    return h(
+      ModalShell,
+      {
+        t,
+        title: t("quickSettingsTitle"),
+        onClose,
+        wide: true
+      },
+      error ? h(Banner, {
+        kind: "error",
+        text: errorText(t, error),
+        onDismiss: typeof dismissError === "function" ? dismissError : void 0,
+        dismissLabel: t("dismiss")
+      }) : null,
+      notice ? h(Banner, {
+        kind: notice.kind === "error" ? "error" : "ok",
+        text: notice.text,
+        onDismiss: () => setNotice(null),
+        dismissLabel: t("dismiss")
+      }) : null,
+      h(
+        Card,
+        { title: t("quickBranch"), className: "ag-quick-card" },
+        h(
+          "div",
+          { className: "ag-stack" },
+          h(
+            "select",
+            {
+              id: "ag-quick-branch",
+              className: "ag-select",
+              "aria-label": t("quickBranch"),
+              value: activeBranch,
+              disabled: working || loadingBranches,
+              onChange: (event) => void changeBranch(String(event?.target?.value || ""))
+            },
+            !activeBranch ? h("option", { value: "" }, t("notOnBranch")) : null,
+            options.length > 0 ? options.map((branch) => h("option", { key: branch, value: branch }, branch)) : h("option", { value: activeBranch || "" }, loadingBranches ? t("quickLoadingBranches") : t("quickNoBranches"))
+          ),
+          !loadingBranches && branches.length > 0 ? h("p", { className: "ag-hint" }, t("quickBranchHint")) : null,
+          currentBranch && currentBranch !== activeBranch ? h("p", { className: "ag-hint" }, `${t("currentBranch")}: ${currentBranch}`) : null
+        )
+      ),
+      data ? h(TargetsSection, {
+        data,
+        selected,
+        project,
+        t,
+        busy,
+        run,
+        refresh,
+        setNotice,
+        compact: true
+      }) : null
+    );
   }
 
   // src/client/app.ts
@@ -3120,9 +3369,10 @@ var __AUTO_GIT_EXPORT__ = (() => {
     return h("style", { key: "auto-git-styles" }, STYLES);
   }
   function QuickSwitch(props) {
-    const { t, callRemote, sessionId, openSettings } = props;
+    const { t, callRemote, sessionId } = props;
     const [open, setOpen] = useState(false);
     const [setupOpen, setSetupOpen] = useState(false);
+    const [settingsOpen, setSettingsOpen] = useState(false);
     const [position, setPosition] = useState({ left: 12, top: 12 });
     const triggerRef = useRef(null);
     const popoverRef = useRef(null);
@@ -3160,15 +3410,18 @@ var __AUTO_GIT_EXPORT__ = (() => {
         document.removeEventListener("keydown", onKeyDown);
       };
     }, [open]);
-    const close = () => setOpen(false);
-    const manage = () => {
-      close();
-      if (typeof openSettings === "function") openSettings();
+    const openQuickSettings = () => {
+      if (typeof ag.dismissError === "function") ag.dismissError();
+      setOpen(false);
+      setSetupOpen(false);
+      setSettingsOpen(true);
     };
     const needsSetup = Boolean(selected && !selected.inGit && !selected.forgotten);
     const status = needsSetup ? void 0 : selected?.status;
     const label = needsSetup ? t("quickConnectAria") : status ? `${t("quickAria")} \u2014 ${statusLabel(t, status)}` : t("quickAria");
     const busy = Boolean(ag.busy);
+    const isOn = Boolean(project?.enabled);
+    const showSettings = Boolean(project && selected?.inGit && !selected?.forgotten);
     const toggle = (method, payload) => {
       void ag.run(method, { projectId: project?.id, ...payload });
     };
@@ -3193,35 +3446,19 @@ var __AUTO_GIT_EXPORT__ = (() => {
       content = h("div", { className: "ag-hint" }, t("quickNoProject"));
     } else {
       const modelReady = Boolean(data.modelConfigured && data.modelAvailable);
-      const warnings = Array.isArray(selected.warnings) ? selected.warnings : [];
-      const reasons = Array.isArray(selected.reasons) ? selected.reasons : [];
-      const reasonLines = [
-        ...reasons.map((code) => ({ code, prefix: "reason_", kind: void 0 })),
-        ...warnings.map((code) => ({ code, prefix: "warning_", kind: "warning" }))
-      ];
       content = h(
         "div",
         { className: "ag-pop-section" },
-        reasonLines.length > 0 ? h(
-          "div",
-          { className: "ag-pop-reasons", style: { marginTop: 0, marginBottom: "6px" } },
-          reasonLines.map(
-            (line, index) => h(
-              "div",
-              { key: `${line.prefix}${line.code}-${index}`, className: "ag-pop-reason", "data-kind": line.kind },
-              h("span", { "aria-hidden": "true" }, "\u2022"),
-              h("span", null, codeText(t, line.prefix, line.code, line.code))
-            )
-          )
-        ) : null,
         h(
           "div",
           { className: "ag-pop-row" },
           h("span", { className: "ag-label" }, t("projectControl")),
-          h(Toggle, {
+          h(OnOffSwitch, {
             checked: Boolean(project.enabled),
             disabled: busy,
             label: t("projectControl"),
+            onLabel: t("switchOn"),
+            offLabel: t("switchOff"),
             onChange: (next) => toggle("toggleProject", { enabled: next })
           })
         ),
@@ -3273,9 +3510,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
             }
           }
         },
-        h("span", { className: "ag-dot", "data-tone": status ? statusTone(status) : void 0 }),
-        h("span", { className: "ag-quick-name" }, t("brand")),
-        status ? h("span", { className: "ag-quick-status" }, statusLabel(t, status)) : null
+        h("span", { className: "ag-dot", "data-tone": isOn ? "success" : "muted", "aria-hidden": "true" }),
+        h("span", { className: "ag-quick-name" }, t("brand"))
       ),
       open ? h(
         "div",
@@ -3314,7 +3550,19 @@ var __AUTO_GIT_EXPORT__ = (() => {
           dismissLabel: t("dismiss")
         }) : null,
         content,
-        h("div", { className: "ag-pop-footer" }, h("button", { type: "button", className: "ag-btn ag-btn-sm", onClick: manage }, t("quickManage")))
+        showSettings ? h(
+          "button",
+          {
+            type: "button",
+            className: "ag-pop-settings",
+            "aria-label": t("quickOpenSettings"),
+            title: t("quickOpenSettings"),
+            onClick: openQuickSettings
+          },
+          h(GearIcon, { size: 14 }),
+          h("span", null, t("quickSettingsButton")),
+          h("span", { className: "ag-pop-settings-chevron", "aria-hidden": "true" }, "\u203A")
+        ) : null
       ) : null,
       setupOpen ? h(RepositorySetupModal, {
         t,
@@ -3334,11 +3582,26 @@ var __AUTO_GIT_EXPORT__ = (() => {
           setSetupOpen(false);
           setOpen(true);
         }
+      }) : null,
+      settingsOpen && showSettings ? h(QuickSettingsModal, {
+        t,
+        data,
+        selected,
+        project,
+        busy: ag.busy,
+        run: ag.run,
+        refresh: ag.refresh,
+        error: ag.error,
+        dismissError: ag.dismissError,
+        onClose: () => {
+          setSettingsOpen(false);
+          if (typeof ag.dismissError === "function") ag.dismissError();
+        }
       }) : null
     );
   }
   function Panel(props) {
-    const { t, callRemote, openSettings } = props;
+    const { t, callRemote } = props;
     const [projectId, setProjectId] = useState(null);
     const [section, setSection] = useState("overview");
     const [notice, setNotice] = useState(null);
@@ -3516,7 +3779,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
       h("div", { role: "tabpanel" }, content)
     );
   }
-  var inject = ["slots", "locale", "remote", "pluginNavigation"];
+  var inject = ["slots", "locale", "remote"];
   function apply(ctx) {
     ctx.effect(() => ctx.locale.register("autoGit", DICTS), "auto-git: panel strings");
     const t = ctx.locale.bind("autoGit");
@@ -3547,16 +3810,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
       }
       return result && result.ok === true ? result.value : result;
     };
-    const openSettings = () => {
-      try {
-        const navigation = ctx.get("pluginNavigation");
-        if (navigation && typeof navigation.openBundle === "function") navigation.openBundle(PACKAGE_NAME);
-      } catch (navigationError) {
-        console.warn("[auto-git] Could not open the plugin settings page:", navigationError);
-      }
-    };
-    const PanelPage = () => h(Panel, { t, callRemote, openSettings });
-    const QuickSlot = (props) => h(QuickSwitch, { ...props, t, callRemote, openSettings });
+    const PanelPage = () => h(Panel, { t, callRemote });
+    const QuickSlot = (props) => h(QuickSwitch, { ...props, t, callRemote });
     ctx.slots.inject(
       "plugins.tab",
       () => ctx.slots.register(

@@ -1,0 +1,725 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { git, service } from './.build/testing.mjs'
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const stdoutText = (result) => result.stdout.toString('utf8')
+const gitText = async (cwd, args) => stdoutText(await git.runGit(cwd, args))
+
+async function waitFor(check, label, timeoutMs = 15_000) {
+  const deadline = Date.now() + timeoutMs
+  let lastError
+  while (Date.now() < deadline) {
+    try {
+      const value = await check()
+      if (value) return value
+    } catch (error) {
+      lastError = error
+    }
+    await sleep(40)
+  }
+  throw new Error(`Timed out waiting for ${label}${lastError ? `: ${lastError.message}` : ''}`)
+}
+
+async function write(root, relative, content) {
+  const target = path.join(root, relative)
+  await mkdir(path.dirname(target), { recursive: true })
+  await writeFile(target, content, 'utf8')
+}
+
+async function setup(t) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'auto-git-service-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 80 }).catch(() => undefined)
+  })
+  const repo = path.join(dir, 'repo')
+  const bare = path.join(dir, 'target.git')
+  await mkdir(repo)
+  await git.runGit(repo, ['init', '-q', '-b', 'dev'])
+  await git.runGit(repo, ['config', 'user.name', 'Test User'])
+  await git.runGit(repo, ['config', 'user.email', 'test@example.invalid'])
+  await git.runGit(repo, ['config', 'commit.gpgsign', 'false'])
+  await write(repo, 'README.md', '# initial\n')
+  await git.runGit(repo, ['add', 'README.md'])
+  await git.runGit(repo, ['commit', '-q', '-m', 'initial'])
+
+  await git.runGit(dir, ['init', '--bare', '-q', bare])
+  const fakeTarget = 'http://localhost/auto-git-target.git'
+  await git.runGit(repo, ['config', `url.${pathToFileURL(bare).href}.insteadOf`, fakeTarget])
+  const rewrite = await git.runGit(repo, ['ls-remote', fakeTarget])
+  assert.equal(rewrite.code, 0)
+
+  const sessions = new Map([
+    ['s1', { id: 's1', header: { id: 's1', cwd: repo, origin: 'main', delegationDepth: 0 } }],
+  ])
+  const records = new Map()
+  const summaries = new Map()
+  const diffs = new Map()
+  const handlers = []
+  const warnings = []
+  const reasoningMetadata = {
+    efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }],
+    defaultEffort: 'high',
+  }
+  let judgeDecision = { valuable: true, message: 'feat: add release notes', reason: 'Adds a documented feature' }
+  let providerAvailable = true
+  const ctx = {
+    on(name, handler) {
+      if (name === 'session/event') handlers.push(handler)
+    },
+    get(name) {
+      if (name === 'logger') return { warn: (message) => warnings.push(String(message)) }
+      if (name === 'sessions') {
+        return {
+          get: (id) => sessions.get(id),
+          list: () => [...sessions.values()],
+        }
+      }
+      if (name === 'credentials') {
+        return {
+          modifyRecord: async (key, updater) => {
+            records.set(key, await updater())
+            return true
+          },
+          readRecord: async (key) => records.get(key),
+          deleteRecord: async (key) => records.delete(key),
+        }
+      }
+      if (name === 'workspaceChanges') {
+        return {
+          summary: (sessionId, seq) => summaries.get(`${sessionId}:${seq}`),
+          diff: (sessionId, seq, index) => diffs.get(`${sessionId}:${seq}`)?.[index],
+        }
+      }
+      if (name === 'llm') {
+        return {
+          listProviders: async () => (providerAvailable ? [{ id: 'fake', name: 'Fake Judge' }] : []),
+          listModels: async () => [{ id: 'judge', provider: 'fake', name: 'Fake Judge' }],
+          resolveModelInfo: async (provider, model) => (
+            provider === 'fake' && model === 'judge' ? { reasoning: reasoningMetadata } : undefined
+          ),
+          stream: () => (async function* () {
+            yield { type: 'text-delta', text: JSON.stringify(judgeDecision) }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          })(),
+        }
+      }
+      return undefined
+    },
+  }
+
+  const svc = new service.AutoGitService(ctx, { dataDir: path.join(dir, 'data') })
+  await svc.start()
+  t.after(() => svc.dispose())
+
+  let state = await svc.getState({ sessionId: 's1' })
+  const projectId = state.selected.projectId
+  state = await svc.setModel({ provider: 'fake', model: 'judge', sessionId: 's1' })
+  state = await svc.addAccount({
+    platform: 'generic',
+    label: 'Local bare target',
+    serverUrl: 'https://example.test',
+    username: 'tester',
+    token: 'secret-token',
+    projectId,
+    sessionId: 's1',
+  })
+  const accountId = state.accounts[0].id
+  state = await svc.addTargets({ projectId, accountId, genericUrls: [fakeTarget], sessionId: 's1' })
+  const projectOf = (value) => value.projects.find((project) => project.id === projectId)
+  const targetId = projectOf(state).targets[0].id
+  await svc.setTargetAutoPush({ projectId, targetId, enabled: true, sessionId: 's1' })
+  await svc.setMaster({ enabled: true, sessionId: 's1' })
+  state = await svc.toggleProject({ projectId, enabled: true, sessionId: 's1' })
+  assert.equal(projectOf(state).enabled, true)
+  assert.equal(projectOf(state).autoCommit, true)
+  assert.equal(projectOf(state).autoPush, true)
+  assert.equal(projectOf(state).activeBranch, 'dev')
+
+  const emit = (session, event) => {
+    for (const handler of handlers) handler(session, event)
+  }
+  const addTurnChanges = (sessionId, turn, seq, files) => {
+    summaries.set(`${sessionId}:${seq}`, {
+      turn,
+      cwd: repo,
+      files: files.map((file) => ({
+        path: file.path,
+        display: file.path,
+        added: file.added ?? 1,
+        deleted: 0,
+      })),
+      total: files.length,
+      added: files.reduce((sum, file) => sum + (file.added ?? 1), 0),
+      deleted: 0,
+    })
+    diffs.set(
+      `${sessionId}:${seq}`,
+      files.map((file) => ({
+        kind: 'text',
+        path: file.path,
+        display: file.path,
+        before: false,
+        after: true,
+        coarse: false,
+        hunks: [{
+          oldStart: 0,
+          oldLines: 0,
+          newStart: 1,
+          newLines: file.lines.length,
+          lines: file.lines.map((line) => `+${line}`),
+        }],
+      })),
+    )
+    emit(sessions.get(sessionId), { type: 'workspace/changes', seq, data: { turn } })
+  }
+
+  return {
+    dir,
+    repo,
+    bare,
+    svc,
+    state: () => svc.store.state,
+    projectId,
+    targetId,
+    accountId,
+    warnings,
+    session: sessions.get('s1'),
+    emit,
+    addTurnChanges,
+    setDecision: (decision) => {
+      judgeDecision = decision
+    },
+    setProviderAvailable: (value) => {
+      providerAvailable = value
+    },
+  }
+}
+
+test('completed turn commits valued changes only, then auto-pushes to an existing target', async (t) => {
+  const env = await setup(t)
+  const { repo, bare, svc, session } = env
+
+  await write(repo, 'unrelated-preexisting.txt', 'user work\n')
+  await git.runGit(repo, ['add', 'unrelated-preexisting.txt'])
+
+  // Start and end arrive back-to-back: endTurn must await baseline capture.
+  const beforeHead = (await gitText(repo, ['rev-parse', 'HEAD'])).trim()
+  env.emit(session, { type: 'turn/start', seq: 20, data: { turn: 1 } })
+  env.emit(session, { type: 'turn/end', seq: 21, data: { turn: 1, reason: { kind: 'completed' } } })
+  await waitFor(() => svc.attempts.size === 1, 'turn baseline')
+  await write(repo, 'feature.txt', 'first line\nsecond line\nthird line\n')
+  env.addTurnChanges('s1', 1, 30, [
+    { path: 'feature.txt', lines: ['first line', 'second line', 'third line'], added: 3 },
+  ])
+
+  const record = await waitFor(
+    () => env.svc.store.history.find((item) => item.status === 'committed'),
+    'auto commit history record',
+  )
+  const head = (await gitText(repo, ['rev-parse', 'HEAD'])).trim()
+  assert.notEqual(head, beforeHead)
+  assert.equal((await gitText(repo, ['log', '-1', '--format=%s'])).trim(), 'feat: add release notes')
+  assert.equal((await gitText(repo, ['show', 'HEAD:feature.txt'])).replaceAll('\r\n', '\n'), 'first line\nsecond line\nthird line\n')
+
+  // Two commits: initial + the judge-generated change. The pre-existing staged
+  // change must remain staged and untouched.
+  assert.equal((await gitText(repo, ['rev-list', '--count', 'HEAD'])).trim(), '2')
+  assert.equal((await gitText(repo, ['status', '--porcelain=v1', '--', 'unrelated-preexisting.txt'])).trim(), 'A  unrelated-preexisting.txt')
+  assert.equal(record.commit, head)
+  assert.equal(record.pushes?.length, 1)
+  assert.equal(record.pushes[0].status, 'synced')
+
+  const pushed = (await gitText(bare, ['rev-parse', '--verify', 'refs/heads/dev'])).trim()
+  assert.equal(pushed, head)
+  const pushedFile = await git.runGit(bare, ['show', 'refs/heads/dev:feature.txt'])
+  assert.equal(stdoutText(pushedFile).replaceAll('\r\n', '\n'), 'first line\nsecond line\nthird line\n')
+  const target = env.state().projects.find((project) => project.id === env.projectId).targets.find((item) => item.id === env.targetId)
+  assert.equal(target.lastPushedCommit, head)
+})
+
+test('a completed turn judged not valuable leaves HEAD, index, worktree, and targets untouched', async (t) => {
+  const env = await setup(t)
+  const { repo, bare, svc, session } = env
+  env.setDecision({ valuable: false, reason: 'Whitespace-only edit' })
+  const beforeHead = (await gitText(repo, ['rev-parse', 'HEAD'])).trim()
+  env.emit(session, { type: 'turn/start', seq: 40, data: { turn: 1 } })
+  await waitFor(() => svc.attempts.size === 1, 'turn baseline')
+  await write(repo, 'notes.txt', 'just a note\n')
+  env.addTurnChanges('s1', 1, 41, [{ path: 'notes.txt', lines: ['just a note'] }])
+  env.emit(session, { type: 'turn/end', seq: 42, data: { turn: 1, reason: { kind: 'completed' } } })
+
+  const record = await waitFor(
+    () => env.svc.store.history.find((item) => item.skip === 'not_valuable'),
+    'not-valuable history record',
+  )
+  assert.equal(record.status, 'skipped')
+  assert.equal((await gitText(repo, ['rev-parse', 'HEAD'])).trim(), beforeHead)
+  assert.equal((await gitText(repo, ['status', '--porcelain=v1', '--', 'notes.txt'])).trim(), '?? notes.txt')
+  const pushed = await git.runGit(bare, ['rev-parse', '--verify', 'refs/heads/dev'], { allowFail: true })
+  assert.notEqual(pushed.code, 0)
+})
+
+test('auto push honours individual target switches and master switch', async (t) => {
+  const env = await setup(t)
+  const { repo, svc, session, projectId, targetId } = env
+  await svc.setTargetAutoPush({ projectId, targetId, enabled: false, sessionId: 's1' })
+  env.emit(session, { type: 'turn/start', seq: 50, data: { turn: 1 } })
+  await waitFor(() => svc.attempts.size === 1, 'turn baseline')
+  await write(repo, 'change.txt', 'valuable\n')
+  env.addTurnChanges('s1', 1, 51, [{ path: 'change.txt', lines: ['valuable'] }])
+  env.emit(session, { type: 'turn/end', seq: 52, data: { turn: 1, reason: { kind: 'completed' } } })
+  const record = await waitFor(
+    () => env.svc.store.history.find((item) => item.status === 'committed'),
+    'auto commit with push disabled',
+  )
+  assert.equal(record.pushes?.length ?? 0, 0)
+  const target = env.state().projects.find((project) => project.id === projectId).targets.find((item) => item.id === targetId)
+  assert.equal(target.lastPushedCommit, undefined)
+})
+
+test('subagent sessions and non-completed turns are not auto-committed', async (t) => {
+  const env = await setup(t)
+  const { repo, svc } = env
+  const beforeHead = (await gitText(repo, ['rev-parse', 'HEAD'])).trim()
+  env.setProviderAvailable(true)
+  env.emit(
+    { id: 'child', header: { id: 'child', cwd: repo, origin: 'subagent', delegationDepth: 1 } },
+    { type: 'turn/start', seq: 60, data: { turn: 1 } },
+  )
+  env.emit(env.session, { type: 'turn/abort-test', seq: 61, data: {} })
+  await sleep(150)
+  assert.equal(svc.attempts.size, 0)
+  env.emit(env.session, { type: 'turn/start', seq: 62, data: { turn: 2 } })
+  await waitFor(() => svc.attempts.size === 1, 'main turn baseline')
+  await write(repo, 'aborted.txt', 'not committed\n')
+  env.emit(env.session, { type: 'turn/end', seq: 63, data: { turn: 2, reason: { kind: 'aborted' } } })
+  const record = await waitFor(
+    () => env.svc.store.history.find((item) => item.skip === 'aborted'),
+    'aborted turn history record',
+  )
+  assert.equal(record.status, 'skipped')
+  assert.equal((await gitText(repo, ['rev-parse', 'HEAD'])).trim(), beforeHead)
+})
+
+function jsonResponse(status, body) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  })
+}
+
+async function setupFreshWorkspace(t, options = {}) {
+  const dir = await mkdtemp(path.join(tmpdir(), 'auto-git-setup-'))
+  const root = path.join(dir, 'fresh-project')
+  await mkdir(root)
+  await write(root, 'README.md', '# fresh project\n')
+  await write(root, 'src/app.js', 'console.log("hello")\n')
+  await write(root, '.env', 'TOP_SECRET=do-not-commit\n')
+  const bare = path.join(dir, 'remote.git')
+  await git.runGit(dir, ['init', '--bare', '-q', bare])
+
+  // Git rewrites the canonical GitHub URL to a local bare repository. The
+  // GitHub API itself is faked below, so no network or real token is touched.
+  const gitconfig = path.join(dir, 'gitconfig')
+  await writeFile(
+    gitconfig,
+    `[url "${pathToFileURL(bare).href}"]\n\tinsteadOf = https://github.com/osman3n/fresh-project.git\n`,
+    'utf8',
+  )
+  const previous = {
+    fetch: globalThis.fetch,
+    GIT_CONFIG_GLOBAL: process.env.GIT_CONFIG_GLOBAL,
+    GIT_CONFIG_NOSYSTEM: process.env.GIT_CONFIG_NOSYSTEM,
+  }
+  process.env.GIT_CONFIG_GLOBAL = gitconfig
+  process.env.GIT_CONFIG_NOSYSTEM = '1'
+  const calls = []
+  let created = false
+  let repoPrivate = true
+  let repoDefaultBranch = 'main'
+  let failedCreates = 0
+  globalThis.fetch = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input.url
+    const headers = new Headers(init.headers ?? {})
+    const call = {
+      url,
+      method: init.method ?? 'GET',
+      headers,
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+    }
+    calls.push(call)
+    if (url === 'https://api.github.com/user') return jsonResponse(200, { login: 'osman3n', name: 'Osman' })
+    if (call.method === 'POST' && url === 'https://api.github.com/user/repos') {
+      if (options.createFailures && failedCreates < options.createFailures) {
+        failedCreates += 1
+        return jsonResponse(500, { message: 'temporary provider failure' })
+      }
+      created = true
+      repoPrivate = Boolean(call.body.private)
+      return jsonResponse(201, {
+        id: 9,
+        full_name: 'osman3n/fresh-project',
+        private: repoPrivate,
+        default_branch: 'main',
+      })
+    }
+    if (url === 'https://api.github.com/repos/osman3n/fresh-project') {
+      if (call.method === 'PATCH' && created) {
+        repoDefaultBranch = typeof call.body?.default_branch === 'string' ? call.body.default_branch : repoDefaultBranch
+        return jsonResponse(200, call.body)
+      }
+      if (created || options.existingRemote) {
+        return jsonResponse(200, {
+          id: 9,
+          full_name: 'osman3n/fresh-project',
+          private: repoPrivate,
+          default_branch: created && call.method === 'GET' && options.finalized !== false ? repoDefaultBranch : 'main',
+        })
+      }
+      return jsonResponse(404, { message: 'Not Found' })
+    }
+    throw new Error(`Unexpected request ${call.method} ${url}`)
+  }
+  t.after(async () => {
+    globalThis.fetch = previous.fetch
+    if (previous.GIT_CONFIG_GLOBAL === undefined) delete process.env.GIT_CONFIG_GLOBAL
+    else process.env.GIT_CONFIG_GLOBAL = previous.GIT_CONFIG_GLOBAL
+    if (previous.GIT_CONFIG_NOSYSTEM === undefined) delete process.env.GIT_CONFIG_NOSYSTEM
+    else process.env.GIT_CONFIG_NOSYSTEM = previous.GIT_CONFIG_NOSYSTEM
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 80 }).catch(() => undefined)
+  })
+
+  const sessions = new Map([
+    ['s1', { id: 's1', header: { id: 's1', cwd: root, origin: 'main', delegationDepth: 0 } }],
+  ])
+  const records = new Map()
+  const ctx = {
+    on() {},
+    get(name) {
+      if (name === 'logger') return { warn() {} }
+      if (name === 'sessions') return { get: (id) => sessions.get(id), list: () => [...sessions.values()] }
+      if (name === 'credentials') {
+        return {
+          modifyRecord: async (key, updater) => {
+            records.set(key, await updater())
+            return true
+          },
+          readRecord: async (key) => records.get(key),
+          deleteRecord: async (key) => records.delete(key),
+        }
+      }
+      if (name === 'llm') {
+        return {
+          listProviders: async () => (options.noModel ? [] : [{ id: 'fake', name: 'Fake Judge' }]),
+          listModels: async () => (options.noModel ? [] : [{ id: 'judge', provider: 'fake', name: 'Fake Judge' }]),
+          stream: async function* () {
+            yield { type: 'text-delta', text: JSON.stringify({ valuable: false, reason: 'no change' }) }
+            yield { type: 'finish', reason: { kind: 'stop' } }
+          },
+        }
+      }
+      return undefined
+    },
+  }
+  const svc = new service.AutoGitService(ctx, {
+    dataDir: path.join(dir, 'data'),
+    localAccounts: options.localAccounts || { detect: async () => [] },
+  })
+  await svc.start()
+  t.after(() => svc.dispose())
+  if (!options.noModel) {
+    await svc.setModel({ provider: 'fake', model: 'judge', sessionId: 's1' })
+  }
+  const state = await svc.addAccount({
+    platform: 'github',
+    label: 'Work',
+    serverUrl: '',
+    username: '',
+    token: 'secret-token',
+    sessionId: 's1',
+  })
+  assert.equal(state.accounts.length, 1)
+  return { dir, root, bare, svc, calls, records, accountId: state.accounts[0].id, session: sessions.get('s1') }
+}
+
+test('setupRepository creates a public empty repo from a non-Git folder and pushes the initial commit', async (t) => {
+  const env = await setupFreshWorkspace(t)
+  const { root, bare, svc, calls, accountId } = env
+  const before = await svc.getState({ sessionId: 's1' })
+  assert.equal(before.selected.inGit, false)
+
+  const res = await svc.setupRepository({
+    sessionId: 's1',
+    name: 'fresh-project',
+    visibility: 'public',
+    accountId,
+  })
+
+  assert.equal(res.setup.status, 'synced')
+  assert.equal(res.setup.initialFiles >= 2, true)
+  assert.equal(res.setup.autoCommitReady, true)
+  assert.equal(res.setup.error, undefined)
+  const project = res.projects.find((item) => item.id === res.selected.projectId)
+  assert.equal(project.enabled, true)
+  assert.equal(project.autoCommit, true)
+  assert.equal(project.activeBranch, 'dev')
+  assert.equal(project.targets.length, 1)
+  assert.equal(project.targets[0].create.visibility, 'public')
+  assert.equal(project.targets[0].create.status, 'ready')
+  assert.equal(res.masterEnabled, true)
+
+  const post = calls.find((call) => call.method === 'POST' && call.url.endsWith('/user/repos'))
+  assert.equal(post.body.private, false)
+  assert.equal(post.body.auto_init, false)
+  assert.equal(post.headers.get('authorization'), 'Bearer secret-token')
+  const patch = calls.find((call) => call.method === 'PATCH')
+  assert.deepEqual(patch.body, { default_branch: 'dev' })
+
+  assert.equal((await gitText(root, ['log', '-1', '--format=%s'])).trim(), 'chore: initialize project')
+  assert.equal((await gitText(root, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'dev')
+  const tree = await gitText(root, ['ls-tree', '-r', '--name-only', 'HEAD'])
+  assert.match(tree, /README\.md/)
+  assert.match(tree, /src\/app\.js/)
+  assert.doesNotMatch(tree, /\.env/)
+  assert.notEqual((await git.runGit(root, ['cat-file', '-e', 'HEAD:.env'], { allowFail: true })).code, 0)
+  const head = (await gitText(root, ['rev-parse', 'HEAD'])).trim()
+  assert.equal((await gitText(bare, ['rev-parse', '--verify', 'refs/heads/dev'])).trim(), head)
+})
+
+test('setupRepository can initialize, push and keep working on a chosen non-dev branch', async (t) => {
+  const env = await setupFreshWorkspace(t)
+  const { root, bare, svc, calls, accountId } = env
+  const res = await svc.setupRepository({
+    sessionId: 's1',
+    name: 'fresh-project',
+    visibility: 'private',
+    accountId,
+    branch: 'trunk',
+  })
+  assert.equal(res.setup.status, 'synced')
+  assert.equal(res.setup.branch, 'trunk')
+  const project = res.projects.find((item) => item.id === res.selected.projectId)
+  assert.equal(project.activeBranch, 'trunk')
+  assert.equal(project.targets[0].create.status, 'ready')
+  assert.deepEqual(calls.find((call) => call.method === 'PATCH').body, { default_branch: 'trunk' })
+  assert.equal((await gitText(root, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'trunk')
+  const initialHead = (await gitText(root, ['rev-parse', 'HEAD'])).trim()
+  assert.equal((await gitText(bare, ['rev-parse', '--verify', 'refs/heads/trunk'])).trim(), initialHead)
+  assert.notEqual((await git.runGit(bare, ['rev-parse', '--verify', 'refs/heads/dev'], { allowFail: true })).code, 0)
+
+  await write(root, 'src/next.js', 'console.log("next")\n')
+  await git.runGit(root, ['add', 'src/next.js'])
+  await git.runGit(root, ['commit', '-q', '-m', 'feat: follow-up on trunk'])
+  const nextHead = (await gitText(root, ['rev-parse', 'HEAD'])).trim()
+  const pushed = await svc.pushNow({ projectId: project.id, targetIds: [project.targets[0].id] })
+  assert.equal(pushed.results[0].status, 'synced')
+  assert.equal(pushed.results[0].commit, nextHead)
+  assert.equal((await gitText(bare, ['rev-parse', '--verify', 'refs/heads/trunk'])).trim(), nextHead)
+})
+
+test('setupRepository rejects an occupied name without local writes and validates visibility', async (t) => {
+  const env = await setupFreshWorkspace(t, { existingRemote: true })
+  const { root, svc, calls, accountId } = env
+  const before = calls.length
+  await assert.rejects(
+    svc.setupRepository({ sessionId: 's1', name: 'fresh-project', visibility: 'secret', accountId }),
+    (error) => error.code === 'invalid_visibility',
+  )
+  await assert.rejects(
+    svc.setupRepository({ sessionId: 's1', name: 'fresh-project', visibility: 'private', accountId, branch: 'bad branch' }),
+    (error) => error.code === 'invalid_branch',
+  )
+  await assert.rejects(
+    svc.setupRepository({ sessionId: 's1', name: 'fresh-project', visibility: 'private', accountId, branch: 'dev..next' }),
+    (error) => error.code === 'invalid_branch',
+  )
+  assert.equal(calls.length, before)
+  await assert.rejects(
+    svc.setupRepository({ sessionId: 's1', name: 'fresh-project', visibility: 'private', accountId }),
+    (error) => error.code === 'repo_exists',
+  )
+  assert.equal(calls.some((call) => call.method === 'POST' || call.method === 'PATCH'), false)
+  assert.equal(svc.store.state.projects.length, 0)
+  const probe = await git.runGit(root, ['rev-parse', '--is-inside-work-tree'], { allowFail: true })
+  assert.notEqual(probe.code, 0)
+})
+
+test('setupRepository without an available judge model keeps auto-commit off but still pushes', async (t) => {
+  const env = await setupFreshWorkspace(t, { noModel: true })
+  const { root, bare, svc, accountId } = env
+  const res = await svc.setupRepository({ sessionId: 's1', name: 'fresh-project', visibility: 'private', accountId })
+  assert.equal(res.setup.status, 'synced')
+  assert.equal(res.setup.autoCommitReady, false)
+  const project = res.projects.find((item) => item.id === res.selected.projectId)
+  assert.equal(project.enabled, false)
+  assert.equal(project.autoCommit, false)
+  assert.equal(project.targets[0].create.visibility, 'private')
+  assert.equal(res.masterEnabled, false)
+  const head = (await gitText(root, ['rev-parse', 'HEAD'])).trim()
+  assert.equal((await gitText(bare, ['rev-parse', '--verify', 'refs/heads/dev'])).trim(), head)
+})
+
+test('setupRepository keeps a partial repository creation retryable when creation fails', async (t) => {
+  const env = await setupFreshWorkspace(t, { createFailures: 1 })
+  const { root, svc, accountId } = env
+  const res = await svc.setupRepository({ sessionId: 's1', name: 'fresh-project', visibility: 'private', accountId })
+  assert.equal(res.setup.status, 'not_ready')
+  assert.equal(res.setup.error.code, 'provider_http')
+  assert.equal(res.setup.autoCommitReady, true)
+  const project = res.projects.find((item) => item.id === res.selected.projectId)
+  assert.equal(project.enabled, false)
+  assert.equal(project.targets[0].create.status, 'pending')
+  assert.equal(project.targets[0].create.visibility, 'private')
+  // The initial commit is safe locally and dev is still checked out.
+  assert.equal((await gitText(root, ['rev-parse', '--verify', 'HEAD^{commit}'])).trim().length >= 7, true)
+  assert.equal((await gitText(root, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'dev')
+  const retry = await svc.pushNow({ projectId: project.id, targetIds: [project.targets[0].id] })
+  assert.equal(retry.results[0].status, 'synced')
+  const after = await svc.getState({ sessionId: 's1' })
+  const retried = after.projects.find((item) => item.id === project.id)
+  assert.equal(retried.targets[0].create.status, 'ready')
+  assert.equal(retried.targets[0].create.visibility, 'private')
+  assert.equal(retried.targets[0].lastPushedCommit, retry.commit)
+})
+
+test('listBranches and switchBranch switch a clean checkout and refuse dirty worktrees', async (t) => {
+  const env = await setup(t)
+  const { svc, repo, projectId } = env
+  const projectOf = (value) => value.projects.find((project) => project.id === projectId)
+  await git.runGit(repo, ['branch', 'main'])
+
+  const listed = await svc.listBranches({ projectId })
+  assert.equal(listed.current, 'dev')
+  assert.deepEqual([...listed.branches].sort(), ['dev', 'main'])
+
+  let state = await svc.switchBranch({ projectId, branch: 'main', sessionId: 's1' })
+  assert.equal(projectOf(state).activeBranch, 'main')
+  assert.equal(state.selected.currentBranch, 'main')
+  assert.equal((await gitText(repo, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'main')
+
+  // Uncommitted tracked or untracked files must not be carried onto another branch.
+  await write(repo, 'README.md', 'dirty local work\n')
+  await assert.rejects(
+    svc.switchBranch({ projectId, branch: 'dev', sessionId: 's1' }),
+    (error) => error.code === 'dirty_worktree',
+  )
+  state = await svc.getState({ sessionId: 's1' })
+  assert.equal(projectOf(state).activeBranch, 'main')
+  assert.equal(state.selected.currentBranch, 'main')
+  assert.equal(await readFile(path.join(repo, 'README.md'), 'utf8'), 'dirty local work\n')
+  await git.runGit(repo, ['restore', 'README.md'])
+
+  await assert.rejects(
+    svc.switchBranch({ projectId, branch: 'missing-branch', sessionId: 's1' }),
+    (error) => error.code === 'branch_not_found',
+  )
+  await assert.rejects(
+    svc.switchBranch({ projectId, branch: '../main', sessionId: 's1' }),
+    (error) => error.code === 'invalid_branch',
+  )
+
+  state = await svc.switchBranch({ projectId, branch: 'dev', sessionId: 's1' })
+  assert.equal(projectOf(state).activeBranch, 'dev')
+  assert.equal(state.selected.currentBranch, 'dev')
+  assert.equal((await gitText(repo, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'dev')
+})
+
+test('listModels exposes reasoning efforts and setModel validates and stores the selection', async (t) => {
+  const env = await setup(t)
+  let state = await env.svc.getState({ sessionId: 's1' })
+  const choice = state.models.find((item) => item.provider === 'fake' && item.model === 'judge')
+  assert.deepEqual(choice.reasoningEfforts, [
+    { id: 'low', name: 'Low' },
+    { id: 'high', name: 'High' },
+  ])
+  assert.equal(choice.defaultReasoningEffort, 'high')
+
+  state = await env.svc.setModel({ provider: 'fake', model: 'judge', reasoningEffort: 'low', sessionId: 's1' })
+  assert.deepEqual(state.model, { provider: 'fake', model: 'judge', reasoningEffort: 'low' })
+  assert.equal(state.modelConfigured, true)
+  assert.equal(state.modelAvailable, true)
+  await assert.rejects(
+    env.svc.setModel({ provider: 'fake', model: 'judge', reasoningEffort: 'extreme', sessionId: 's1' }),
+    (error) => error.code === 'reasoning_effort_not_supported',
+  )
+  assert.deepEqual(env.state().model, { provider: 'fake', model: 'judge', reasoningEffort: 'low' })
+
+  state = await env.svc.setModel({ provider: 'fake', model: 'judge', sessionId: 's1' })
+  assert.equal('reasoningEffort' in state.model, false)
+})
+
+test('refreshLocalAccounts imports existing CLI accounts, deduplicates, and never overwrites a manual account', async (t) => {
+  let detected = [
+    {
+      platform: 'github',
+      serverUrl: 'https://github.com',
+      username: 'Osman3n',
+      label: 'CLI account',
+      token: 'should-not-overwrite-manual',
+      active: true,
+    },
+    {
+      platform: 'github',
+      serverUrl: 'https://github.com',
+      username: 'local-personal',
+      label: 'local-personal',
+      token: 'cli-token-1',
+      active: true,
+    },
+    {
+      platform: 'github',
+      serverUrl: 'https://github.com',
+      username: 'LOCAL-PERSONAL',
+      label: 'duplicate',
+      token: 'cli-token-duplicate',
+    },
+  ]
+  const env = await setupFreshWorkspace(t, {
+    localAccounts: { detect: async () => detected },
+  })
+  const { svc, records, accountId, dir } = env
+
+  const first = await svc.refreshLocalAccounts({ sessionId: 's1' })
+  assert.equal(first.accounts.length, 2)
+  const manual = first.accounts.find((account) => account.id === accountId)
+  assert.equal(manual.label, 'Work')
+  assert.equal(manual.origin, undefined)
+  assert.equal(records.get(`dsh-auto-git/account-${accountId}`).key, 'secret-token')
+  const imported = first.accounts.find((account) => account.id !== accountId)
+  assert.equal(imported.username, 'local-personal')
+  assert.equal(imported.label, 'local-personal')
+  assert.equal(imported.platform, 'github')
+  assert.equal(imported.serverUrl, 'https://github.com')
+  assert.equal(imported.origin, 'local')
+  const stored = svc.store.state.accounts.find((account) => account.id === imported.id)
+  assert.equal(records.get(stored.credentialId).key, 'cli-token-1')
+
+  const stateText = await readFile(path.join(dir, 'data', 'state.json'), 'utf8')
+  assert.doesNotMatch(stateText, /cli-token|should-not-overwrite|secret-token/)
+
+  detected = [{ ...detected[1], token: 'cli-token-2', active: false }]
+  const refreshed = await svc.refreshLocalAccounts({ sessionId: 's1' })
+  assert.equal(refreshed.accounts.length, 2)
+  assert.equal(records.get(stored.credentialId).key, 'cli-token-2')
+
+  const concurrent = await Promise.all([
+    svc.refreshLocalAccounts({ sessionId: 's1' }),
+    svc.refreshLocalAccounts({ sessionId: 's1' }),
+  ])
+  assert.equal(new Set(concurrent.flatMap((state) => state.accounts.map((account) => account.id))).size, 2)
+  assert.equal(records.get(stored.credentialId).key, 'cli-token-2')
+})
+
+test('refreshLocalAccounts is a quiet no-op when local discovery fails', async (t) => {
+  const env = await setupFreshWorkspace(t, {
+    localAccounts: { detect: async () => { throw new Error('gh not installed') } },
+  })
+  const state = await env.svc.refreshLocalAccounts({ sessionId: 's1' })
+  assert.equal(state.accounts.length, 1)
+  assert.equal(state.accounts[0].label, 'Work')
+})

@@ -321,6 +321,12 @@ async function headInfo(cwd) {
   const branch = branchResult.code === 0 ? branchResult.stdout.toString("utf8").trim() : null;
   return { head, branch };
 }
+async function listLocalBranches(cwd) {
+  const result = await runGit(cwd, ["for-each-ref", "--format=%(refname:short)", "refs/heads"], { allowFail: true, timeoutMs: 1e4 });
+  if (result.code !== 0) return [];
+  const names = result.stdout.toString("utf8").split(/\r?\n/).map((name2) => name2.trim()).filter((name2) => Boolean(name2) && normalizeBranch(name2));
+  return [...new Set(names)].sort((left, right) => left.localeCompare(right));
+}
 async function gitOperationInProgress(cwd) {
   const flags = [
     ["MERGE_HEAD", "merge"],
@@ -2151,6 +2157,42 @@ var AutoGitService = class {
     await this.store.save();
     return this.getState({ projectId: project.id, sessionId: payload?.sessionId });
   }
+  async listBranches(payload) {
+    const project = this.findProject(requiredText(payload?.projectId, "projectId"));
+    const [branches, info] = await Promise.all([listLocalBranches(project.root), headInfo(project.root)]);
+    return { current: info.branch, branches };
+  }
+  async switchBranch(payload) {
+    const project = this.findProject(requiredText(payload?.projectId, "projectId"));
+    const branch = requiredText(payload?.branch, "branch", 200);
+    if (!normalizeBranch(branch)) throw fail("invalid_branch", "Invalid branch name");
+    if (this.busy.has(project.id)) throw fail("busy", "Wait for the running Auto Git task to finish");
+    const [branches, info] = await Promise.all([listLocalBranches(project.root), headInfo(project.root)]);
+    if (!branches.includes(branch)) throw fail("branch_not_found", "That local branch does not exist");
+    const operation = await gitOperationInProgress(project.root);
+    if (operation) throw fail("git_operation", `Finish the in-progress ${operation} operation first`);
+    if (info.branch !== branch) {
+      const status = await runGit(project.root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"], {
+        allowFail: true,
+        timeoutMs: 3e4
+      });
+      if (status.code !== 0) throw fail("branch_switch_failed", "Could not inspect the working tree");
+      if (status.stdout.length > 0) {
+        throw fail("dirty_worktree", "Commit or stash local changes before switching branches");
+      }
+      const switched = await runGit(project.root, ["switch", "--no-guess", branch], { allowFail: true, timeoutMs: 3e4 });
+      if (switched.code !== 0) {
+        const detail = switched.stderr.trim().slice(0, 500);
+        throw fail("branch_switch_failed", detail || "Could not switch branches");
+      }
+    }
+    this.store.mutate((state) => {
+      const current = state.projects.find((item) => item.id === project.id);
+      current.activeBranch = branch;
+    });
+    await this.store.save();
+    return this.getState({ projectId: project.id, sessionId: payload?.sessionId });
+  }
   async removeProject(payload) {
     const project = this.findProject(requiredText(payload?.projectId, "projectId"));
     if (this.busy.has(project.id)) throw fail("busy", "Wait for the running Auto Git task to finish");
@@ -3019,6 +3061,8 @@ var REMOTE_METHODS = [
   "toggleProject",
   "setProjectOptions",
   "bindCurrentBranch",
+  "listBranches",
+  "switchBranch",
   "removeProject",
   "adoptProject",
   "setupRepository",

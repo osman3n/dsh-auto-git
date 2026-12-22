@@ -20,6 +20,8 @@ export const REMOTE_METHODS = [
   'toggleProject',
   'setProjectOptions',
   'bindCurrentBranch',
+  'listBranches',
+  'switchBranch',
   'removeProject',
   'adoptProject',
   'setupRepository',

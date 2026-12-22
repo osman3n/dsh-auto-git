@@ -6,10 +6,10 @@ Auto Git does **not** inject messages, tools, or extra instructions into the mai
 
 ## What is included
 
-- **Easy on/off:** a master switch, a per-project switch, and a quick control in every conversation header.
+- **Easy on/off:** a master switch, a per-project switch, and a quick control in every conversation header. Open the **Auto Git** popover and click its **Settings** button for a compact in-place editor of the branch, Git accounts and repositories — no trip to the Plugins page and nothing added to the conversation.
 - **Guided repository setup:** for a chat folder that is not a Git repository yet, choose a repository name, visibility, branch, Git account, and judgment model in one dialog. Local GitHub CLI accounts are detected automatically; more GitHub, GitLab, Gitea or generic accounts can be added.
 - **Value-first commits:** ordinary, tiny, failed, or aborted turns are not committed. A qualified, completed turn must contain non-sensitive text changes; the diff is sent to the independent judgment model.
-- **Single tracked branch:** each project tracks one local branch at a time. Switching branches pauses automation; pushing manually also requires the tracked branch to be checked out.
+- **Single tracked branch:** each project tracks one local branch at a time. Pick another local branch from **Auto Git → Settings** or Overview to switch to it (the working tree must be clean); if you change branches outside Auto Git, it pauses automation until you rebind or switch back.
 - **Multiple accounts and targets:** connect GitHub, GitLab, Gitea, or any existing HTTPS Git repository. One project can push to several accounts/repositories; choose auto-push per target.
 - **Manual big-update pushes:** untick a target's auto-push and press **Push now** whenever you want to send the latest valuable commit there, even while automatic commits are off.
 - **Optional auto-create on first push:** for GitHub, GitLab and Gitea, you can name a new public or private repository for a target. It is created empty on the first push from the tracked branch, that branch is pushed as the initial commit, and the platform default branch is set and verified to the same name. Any valid branch name works.
@@ -44,7 +44,7 @@ After replacing a running plugin's client code, refresh the DSH page so the brow
 
 1. Open a chat in a folder that is already a Git repository with at least one commit. The project is discovered from the chat's working directory.
 2. Open **Plugins → Auto Git** (or click **Auto Git** in the conversation header for quick controls). If this chat's folder is not a Git repository yet, use **Set up Git repository** in the quick control: enter a repository name, choose **Private** or **Public**, choose or type the branch (default `dev`), pick a detected account or add one, then choose a model and its reasoning effort. Starting setup initializes Git, commits the folder's eligible files, creates the empty remote repository, pushes it and marks the branch as tracked. Auto-commit follows once setup succeeds and a model is available.
-3. In **Overview**, enable this project and choose its tracked branch. The master switch must also be on.
+3. In **Overview**, enable this project and choose its tracked branch. The **Settings** button inside the header **Auto Git** popover also opens in-place settings for the branch, Git accounts and push targets; choosing a different local branch switches to it when the working tree is clean. The master switch must also be on.
 4. In **Model**, choose an existing DSH provider/model for the hidden commit-value judgment, and optionally pick its reasoning effort (or leave **Model default**). The onboarding dialog also offers effort when the chosen model supports it.
 5. In **Push targets**, add Git accounts (token and optional self-hosted server URL), load repositories, and add the targets for this project. Mark only the targets that should receive automatic pushes.
 6. In **Overview**, turn on **Auto-commit valuable changes** and optionally **Auto-push after valuable commits**. Both are separate from the master/project switches.
@@ -59,7 +59,7 @@ After replacing a running plugin's client code, refresh the DSH page so the brow
 
 ### Limits
 
-- One tracked branch per project. Changing it pauses the project until you rebind or return to that branch.
+- One tracked branch per project. Switching to another local branch updates the tracked branch once checkout succeeds; if you check out a branch outside Auto Git, it pauses until you rebind or return to that branch.
 - Auto-create targets work on any valid tracked branch. The new repository's initial push and default branch use that tracked branch; an existing repository is never renamed and its default branch is not changed.
 - Create-on-first-push is only performed on a push (automatic or manual), not at the moment you add the target.
 - A lost network response during create can leave a target pending; check the provider before retrying that repository name.
@@ -67,7 +67,7 @@ After replacing a running plugin's client code, refresh the DSH page so the brow
 
 ## Verification
 
-- `npm test`: 39 unit and integration tests covering Git guards, isolated commits, sensitive-file blocking, hidden judge parsing/retries (including reasoning effort), providers, multi-target pushes, switches, aborted/subagent turns, repository onboarding (including a chosen non-`dev` branch), reasoning-effort selection, and provider account flows.
+- `npm test`: 40 unit and integration tests covering Git guards, isolated commits, sensitive-file blocking, hidden judge parsing/retries (including reasoning effort), providers, multi-target pushes, switches, aborted/subagent turns, repository onboarding (including a chosen non-`dev` branch), clean-worktree branch switching, local account detection, reasoning-effort selection, and provider account flows.
 - `npm run typecheck` and `npm run build`: TypeScript and bundle checks.
 - Live verification was performed on 2026-12-21 using the `osman3n` GitHub account: an empty private test repository was created through the plugin service, an initial commit was pushed from `dev`, and GitHub confirmed `private: true` and `defaultBranch: "dev"`. The resulting test repository was [`osman3n/dsh-auto-git-test-mxwuct6b`](https://github.com/osman3n/dsh-auto-git-test-mxwuct6b).
 

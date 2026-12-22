@@ -1,21 +1,23 @@
-import { CLIENT_CONTRIBUTION, PACKAGE_NAME } from '../manifest'
+import { CLIENT_CONTRIBUTION } from '../manifest'
 import { DICTS } from './locales'
 import { ActivitySection, ModelSection, OverviewSection } from './overview'
 import { TargetsSection } from './targets'
 import { RepositorySetupModal } from './setup'
+import { QuickSettingsModal } from './quick-settings'
 import {
   Banner,
   Card,
   Mark,
+  OnOffSwitch,
   STYLES,
   StatusPill,
   Toggle,
   basename,
   codeText,
   errorText,
+  GearIcon,
   h,
   statusLabel,
-  statusTone,
   useAutoGit,
   useEffect,
   useRef,
@@ -38,9 +40,10 @@ function StyleTag() {
 // ---------------------------------------------------------------------------
 
 function QuickSwitch(props: any) {
-  const { t, callRemote, sessionId, openSettings } = props
+  const { t, callRemote, sessionId } = props
   const [open, setOpen] = useState(false)
   const [setupOpen, setSetupOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [position, setPosition] = useState({ left: 12, top: 12 })
   const triggerRef = useRef<any>(null)
   const popoverRef = useRef<any>(null)
@@ -82,10 +85,11 @@ function QuickSwitch(props: any) {
     }
   }, [open])
 
-  const close = () => setOpen(false)
-  const manage = () => {
-    close()
-    if (typeof openSettings === 'function') openSettings()
+  const openQuickSettings = () => {
+    if (typeof ag.dismissError === 'function') ag.dismissError()
+    setOpen(false)
+    setSetupOpen(false)
+    setSettingsOpen(true)
   }
   // A non-Git chat workspace is not an error state: clicking the button opens
   // the repository-creation flow, and the header stays quiet until then.
@@ -97,6 +101,10 @@ function QuickSwitch(props: any) {
       ? `${t('quickAria')} — ${statusLabel(t, status)}`
       : t('quickAria')
   const busy = Boolean(ag.busy)
+  // The dot mirrors the project switch. Once enabled it stays green even when
+  // the global master switch or a temporary hook is holding commits back.
+  const isOn = Boolean(project?.enabled)
+  const showSettings = Boolean(project && selected?.inGit && !selected?.forgotten)
 
   const toggle = (method: string, payload: any) => {
     void ag.run(method, { projectId: project?.id, ...payload })
@@ -125,37 +133,19 @@ function QuickSwitch(props: any) {
     content = h('div', { className: 'ag-hint' }, t('quickNoProject'))
   } else {
     const modelReady = Boolean(data.modelConfigured && data.modelAvailable)
-    const warnings: string[] = Array.isArray(selected.warnings) ? selected.warnings : []
-    const reasons: string[] = Array.isArray(selected.reasons) ? selected.reasons : []
-    const reasonLines = [
-      ...reasons.map((code) => ({ code, prefix: 'reason_', kind: undefined as string | undefined })),
-      ...warnings.map((code) => ({ code, prefix: 'warning_', kind: 'warning' as string | undefined })),
-    ]
     content = h(
       'div',
       { className: 'ag-pop-section' },
-      reasonLines.length > 0
-        ? h(
-            'div',
-            { className: 'ag-pop-reasons', style: { marginTop: 0, marginBottom: '6px' } },
-            reasonLines.map((line, index) =>
-              h(
-                'div',
-                { key: `${line.prefix}${line.code}-${index}`, className: 'ag-pop-reason', 'data-kind': line.kind },
-                h('span', { 'aria-hidden': 'true' }, '•'),
-                h('span', null, codeText(t, line.prefix, line.code, line.code)),
-              ),
-            ),
-          )
-        : null,
       h(
         'div',
         { className: 'ag-pop-row' },
         h('span', { className: 'ag-label' }, t('projectControl')),
-        h(Toggle, {
+        h(OnOffSwitch, {
           checked: Boolean(project.enabled),
           disabled: busy,
           label: t('projectControl'),
+          onLabel: t('switchOn'),
+          offLabel: t('switchOff'),
           onChange: (next: boolean) => toggle('toggleProject', { enabled: next }),
         }),
       ),
@@ -208,9 +198,8 @@ function QuickSwitch(props: any) {
           }
         },
       },
-      h('span', { className: 'ag-dot', 'data-tone': status ? statusTone(status) : undefined }),
+      h('span', { className: 'ag-dot', 'data-tone': isOn ? 'success' : 'muted', 'aria-hidden': 'true' }),
       h('span', { className: 'ag-quick-name' }, t('brand')),
-      status ? h('span', { className: 'ag-quick-status' }, statusLabel(t, status)) : null,
     ),
     open
       ? h(
@@ -252,7 +241,21 @@ function QuickSwitch(props: any) {
               })
             : null,
           content,
-          h('div', { className: 'ag-pop-footer' }, h('button', { type: 'button', className: 'ag-btn ag-btn-sm', onClick: manage }, t('quickManage'))),
+          showSettings
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'ag-pop-settings',
+                  'aria-label': t('quickOpenSettings'),
+                  title: t('quickOpenSettings'),
+                  onClick: openQuickSettings,
+                },
+                h(GearIcon, { size: 14 }),
+                h('span', null, t('quickSettingsButton')),
+                h('span', { className: 'ag-pop-settings-chevron', 'aria-hidden': 'true' }, '›'),
+              )
+            : null,
         )
       : null,
     setupOpen
@@ -276,6 +279,23 @@ function QuickSwitch(props: any) {
           },
         })
       : null,
+    settingsOpen && showSettings
+      ? h(QuickSettingsModal, {
+          t,
+          data,
+          selected,
+          project,
+          busy: ag.busy,
+          run: ag.run,
+          refresh: ag.refresh,
+          error: ag.error,
+          dismissError: ag.dismissError,
+          onClose: () => {
+            setSettingsOpen(false)
+            if (typeof ag.dismissError === 'function') ag.dismissError()
+          },
+        })
+      : null,
   )
 }
 
@@ -284,7 +304,7 @@ function QuickSwitch(props: any) {
 // ---------------------------------------------------------------------------
 
 function Panel(props: any) {
-  const { t, callRemote, openSettings } = props
+  const { t, callRemote } = props
   const [projectId, setProjectId] = useState<string | null>(null)
   const [section, setSection] = useState('overview')
   const [notice, setNotice] = useState<any>(null)
@@ -484,7 +504,7 @@ function Panel(props: any) {
 // Client entry
 // ---------------------------------------------------------------------------
 
-export const inject = ['slots', 'locale', 'remote', 'pluginNavigation']
+export const inject = ['slots', 'locale', 'remote']
 
 export function apply(ctx: any): void {
   ctx.effect(() => ctx.locale.register('autoGit', DICTS), 'auto-git: panel strings')
@@ -519,17 +539,8 @@ export function apply(ctx: any): void {
     return result && result.ok === true ? result.value : result
   }
 
-  const openSettings = () => {
-    try {
-      const navigation = ctx.get('pluginNavigation')
-      if (navigation && typeof navigation.openBundle === 'function') navigation.openBundle(PACKAGE_NAME)
-    } catch (navigationError: any) {
-      console.warn('[auto-git] Could not open the plugin settings page:', navigationError)
-    }
-  }
-
-  const PanelPage = () => h(Panel, { t, callRemote, openSettings })
-  const QuickSlot = (props: any) => h(QuickSwitch, { ...props, t, callRemote, openSettings })
+  const PanelPage = () => h(Panel, { t, callRemote })
+  const QuickSlot = (props: any) => h(QuickSwitch, { ...props, t, callRemote })
 
   ctx.slots.inject('plugins.tab', () =>
     ctx.slots.register(
