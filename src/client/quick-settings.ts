@@ -15,6 +15,8 @@ export function QuickSettingsModal(props: any) {
   const [loadingBranches, setLoadingBranches] = useState(true)
   const [fetchingBranches, setFetchingBranches] = useState(false)
   const [notice, setNotice] = useState<any>(null)
+  const [newBranchOpen, setNewBranchOpen] = useState(false)
+  const [newBranchName, setNewBranchName] = useState('')
   const branchRequest = useRef(0)
 
   useEffect(() => {
@@ -71,6 +73,23 @@ export function QuickSettingsModal(props: any) {
     await run('switchBranch', { projectId, branch: nextBranch })
   }
 
+  const closeNewBranch = () => {
+    setNewBranchOpen(false)
+    setNewBranchName('')
+  }
+
+  const createBranch = async () => {
+    const name = newBranchName.trim()
+    if (!name || !projectId || typeof run !== 'function' || working) return
+    setNotice(null)
+    const result = await run('createBranch', { projectId, branch: name })
+    if (!result) return
+    const listed = await run('listBranches', { projectId })
+    if (listed && Array.isArray(listed.branches)) setBranches(listed.branches)
+    closeNewBranch()
+    setNotice({ kind: 'ok', text: t('branchCreated').replace('{branch}', name) })
+  }
+
   return h(
     ModalShell,
     {
@@ -101,16 +120,31 @@ export function QuickSettingsModal(props: any) {
         title: t('quickBranch'),
         className: 'ag-quick-card',
         actions: h(
-          'button',
-          {
-            type: 'button',
-            className: 'ag-btn ag-btn-sm',
-            disabled: working || fetching,
-            title: t('branchFetchHint'),
-            'aria-label': t('branchFetchAria'),
-            onClick: () => void fetchBranches(),
-          },
-          fetching ? t('fetching') : t('fetch'),
+          'div',
+          { className: 'ag-inline-row' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'ag-btn ag-btn-sm',
+              disabled: working,
+              'aria-expanded': newBranchOpen,
+              onClick: () => (newBranchOpen ? closeNewBranch() : setNewBranchOpen(true)),
+            },
+            t('branchNew'),
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'ag-btn ag-btn-sm',
+              disabled: working || fetching,
+              title: t('branchFetchHint'),
+              'aria-label': t('branchFetchAria'),
+              onClick: () => void fetchBranches(),
+            },
+            fetching ? t('fetching') : t('fetch'),
+          ),
         ),
       },
       h(
@@ -131,6 +165,47 @@ export function QuickSettingsModal(props: any) {
             ? options.map((branch) => h('option', { key: branch, value: branch }, branch))
             : h('option', { value: activeBranch || '' }, loadingBranches ? t('quickLoadingBranches') : t('quickNoBranches')),
         ),
+        newBranchOpen
+          ? h(
+              'form',
+              {
+                className: 'ag-inline-row',
+                onSubmit: (event: any) => {
+                  event?.preventDefault?.()
+                  void createBranch()
+                },
+              },
+              h('input', {
+                id: 'ag-quick-new-branch',
+                className: 'ag-input',
+                style: { flex: 1, minWidth: '140px' },
+                type: 'text',
+                autoComplete: 'off',
+                spellCheck: false,
+                maxLength: 200,
+                placeholder: t('branchNewPlaceholder'),
+                'aria-label': t('branchNewPlaceholder'),
+                value: newBranchName,
+                disabled: working,
+                autoFocus: true,
+                onChange: (event: any) => setNewBranchName(String(event?.target?.value ?? '')),
+              }),
+              h(
+                'button',
+                {
+                  type: 'submit',
+                  className: 'ag-btn ag-btn-sm ag-btn-primary',
+                  disabled: working || !newBranchName.trim(),
+                },
+                t('branchNewCreate'),
+              ),
+              h(
+                'button',
+                { type: 'button', className: 'ag-btn ag-btn-sm', disabled: working, onClick: closeNewBranch },
+                t('cancel'),
+              ),
+            )
+          : null,
         !loadingBranches && branches.length > 0 ? h('p', { className: 'ag-hint' }, t('quickBranchHint')) : null,
         currentBranch && currentBranch !== activeBranch
           ? h('p', { className: 'ag-hint' }, `${t('currentBranch')}: ${currentBranch}`)

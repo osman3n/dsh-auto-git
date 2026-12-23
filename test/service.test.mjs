@@ -525,7 +525,7 @@ test('stored account selection is sanitised against existing accounts', async (t
       accounts,
       projects: [
         { id: 'p1', root: dir, enabled: false, activeBranch: null, targets: [], accountIds: ['a2', 'a2', 'ghost', 7] },
-        { id: 'p2', root: dir, enabled: false, activeBranch: null, targets: [] },
+        { id: 'p2', root: path.join(dir, 'second'), enabled: false, activeBranch: null, targets: [] },
       ],
       dismissedRoots: [],
     }),
@@ -881,6 +881,98 @@ test('listBranches and switchBranch switch a clean checkout and refuse dirty wor
   assert.equal(projectOf(state).activeBranch, 'dev')
   assert.equal(state.selected.currentBranch, 'dev')
   assert.equal((await gitText(repo, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'dev')
+})
+
+test('createBranch creates and tracks a new local branch from the current commit', async (t) => {
+  const { svc, repo, projectId } = await setup(t)
+  const projectOf = (value) => value.projects.find((project) => project.id === projectId)
+  const headBefore = (await gitText(repo, ['rev-parse', 'HEAD'])).trim()
+
+  await assert.rejects(
+    svc.createBranch({ projectId, branch: '../escape', sessionId: 's1' }),
+    (error) => error.code === 'invalid_branch',
+  )
+  await assert.rejects(
+    svc.createBranch({ projectId, branch: 'bad name', sessionId: 's1' }),
+    (error) => error.code === 'invalid_branch',
+  )
+  await assert.rejects(
+    svc.createBranch({ projectId, branch: 'dev', sessionId: 's1' }),
+    (error) => error.code === 'branch_exists',
+  )
+
+  let state = await svc.createBranch({ projectId, branch: 'feature/login', sessionId: 's1' })
+  assert.equal(projectOf(state).activeBranch, 'feature/login')
+  assert.equal(state.selected.currentBranch, 'feature/login')
+  assert.equal((await gitText(repo, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'feature/login')
+  assert.equal((await gitText(repo, ['rev-parse', 'HEAD'])).trim(), headBefore)
+  let listed = await svc.listBranches({ projectId })
+  assert.equal(listed.current, 'feature/login')
+  assert.deepEqual([...listed.branches].sort(), ['dev', 'feature/login'])
+
+  // Uncommitted work is never moved onto the new branch; nothing is created.
+  await write(repo, 'notes.txt', 'work in progress\n')
+  await assert.rejects(
+    svc.createBranch({ projectId, branch: 'feature/other', sessionId: 's1' }),
+    (error) => error.code === 'dirty_worktree',
+  )
+  state = await svc.getState({ sessionId: 's1' })
+  assert.equal(projectOf(state).activeBranch, 'feature/login')
+  assert.equal((await gitText(repo, ['symbolic-ref', '--short', 'HEAD'])).trim(), 'feature/login')
+  listed = await svc.listBranches({ projectId })
+  assert.deepEqual([...listed.branches].sort(), ['dev', 'feature/login'])
+})
+
+test('duplicate project rows for one folder are merged and rewritten on load', async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'auto-git-store-'))
+  t.after(async () => {
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 80 }).catch(() => undefined)
+  })
+  const dataDir = path.join(dir, 'data')
+  await mkdir(dataDir, { recursive: true })
+  const root = path.join(dir, 'repo')
+  await mkdir(root)
+  const stateFile = path.join(dataDir, 'state.json')
+  // The same folder saved twice: once with the tracked settings and once with
+  // the push target. Windows also matches a differently-cased spelling.
+  const copy = { id: 'p_new', root: root + path.sep + '.', enabled: false, autoCommit: false, autoPush: true, activeBranch: null }
+  await writeFile(
+    stateFile,
+    JSON.stringify({
+      version: 1,
+      masterEnabled: true,
+      model: null,
+      accounts: [{ id: 'acc-1', platform: 'github', label: 'Account', serverUrl: 'https://github.com', username: 'tester', credentialId: 'cred-1' }],
+      dismissedRoots: [root, root + path.sep + '.'],
+      projects: [
+        { id: 'p_old', root, enabled: true, autoCommit: true, autoPush: false, activeBranch: 'dev', accountIds: ['acc-1'], targets: [] },
+        {
+          ...copy,
+          targets: [{ id: 't1', accountId: 'acc-1', label: 'origin', repoUrl: 'https://example.test/repo.git', autoPush: true }],
+        },
+        ...(process.platform === 'win32'
+          ? [{ ...copy, id: 'p_case', root: root.toUpperCase(), autoPush: false }]
+          : []),
+        { id: 'p_other', root: path.join(dir, 'other'), enabled: false, autoCommit: false, autoPush: false, activeBranch: 'main', targets: [] },
+      ],
+    }),
+  )
+
+  const loaded = new store.Store(dataDir)
+  await loaded.load()
+  assert.deepEqual(loaded.state.projects.map((project) => project.id), ['p_old', 'p_other'])
+  const merged = loaded.state.projects[0]
+  assert.equal(merged.enabled, true)
+  assert.equal(merged.autoCommit, true)
+  assert.equal(merged.autoPush, true)
+  assert.equal(merged.activeBranch, 'dev')
+  assert.deepEqual(merged.accountIds, ['acc-1'])
+  assert.deepEqual(merged.targets.map((target) => target.id), ['t1'])
+  assert.equal(loaded.state.dismissedRoots.length, 1)
+
+  const saved = JSON.parse(await readFile(stateFile, 'utf8'))
+  assert.deepEqual(saved.projects.map((project) => project.id), ['p_old', 'p_other'])
+  assert.equal(saved.dismissedRoots.length, 1)
 })
 
 test('listModels exposes reasoning efforts and setModel validates and stores the selection', async (t) => {

@@ -10,7 +10,7 @@
 - **Choose the destination.** Connect GitHub, GitLab, Gitea, or any HTTPS Git remote. Add several accounts and push one project to multiple repositories.
 - **Pick the accounts per project.** Tick the Git accounts your project pushes to in **Settings → Git accounts**. Ticking an account opens a picker for its repository: reuse an existing one, create a new private or public repository on the next push, or paste HTTPS URLs for a generic host. The repository you pick becomes an auto-push destination. Only ticked accounts receive pushes — automatic or manual — and unticking an account keeps its repositories but skips them.
 - **Per-target auto-push.** Each chosen destination gets automatic pushes. Use the toggle on a repository to keep it for manual **Push now** updates only; **Push now** lists just the repositories on the project's ticked accounts.
-- **Branches and models on your terms.** Track one local branch per project, switch branches from settings, and choose the judgment model and its reasoning effort. A **Fetch** button on each card reloads the branch list from disk or re-fetches the available models from your DSH providers on demand.
+- **Branches and models on your terms.** Track one local branch per project, switch branches or create a new local branch from settings, and choose the judgment model and its reasoning effort. A **Fetch** button on each card reloads the branch list from disk or re-fetches the available models from your DSH providers on demand.
 - **Guided setup.** Turn a non-Git folder into a repository with a suggested name, visibility, branch, account, and model — all in one dialog. Detected GitHub CLI accounts are ready to pick; more accounts can be added inline.
 - **Audit trail.** See why turns were skipped, what was committed, and where pushes succeeded or failed in the Activity tab.
 
@@ -77,7 +77,7 @@ Tokens are stored through DeepSeek Harness's credentials service — never in Au
 | **This project** (header control) | Enables or pauses the current project. Turning a project on resumes the master switch if it was paused. |
 | **Auto-commit valuable changes** | Allows the hidden judge to approve and commit qualified turns. |
 | **Auto-push after valuable commits** | Pushes each new valuable commit to targets with auto-push enabled. |
-| **Tracked branch** | The one local branch Auto Git monitors and pushes. Switch it while the worktree is clean. |
+| **Tracked branch** | The one local branch Auto Git monitors and pushes. Switch it, or create a new branch from the current commit, while the worktree is clean. |
 | **Model / Reasoning effort** | The DSH model used only for commit-value judgment, plus its optional effort override. |
 | **Push targets → Auto-push** | Per-destination automatic delivery. Disable it to use **Push now** manually. Only repositories on ticked accounts are pushed. |
 

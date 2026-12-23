@@ -58,6 +58,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     "bindCurrentBranch",
     "listBranches",
     "switchBranch",
+    "createBranch",
     "removeProject",
     "adoptProject",
     "setupRepository",
@@ -383,6 +384,10 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickNoBranches: "No local branches",
     branchFetchAria: "Fetch local branches",
     branchFetchHint: "Re-read local branches from disk.",
+    branchNew: "New branch",
+    branchNewPlaceholder: "Branch name",
+    branchNewCreate: "Create",
+    branchCreated: "Branch {branch} created.",
     quickAccountsTitle: "Git accounts",
     quickAccountsEmpty: "No accounts yet.",
     accountSelectHint: "Tick accounts to push to. Pick a repository for each.",
@@ -428,6 +433,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     err_git_operation: "Finish the in-progress Git operation first.",
     err_branch_mismatch: "The tracked branch is not checked out.",
     err_branch_not_found: "That local branch no longer exists.",
+    err_branch_exists: "A local branch with that name already exists.",
+    err_branch_create_failed: "Could not create the branch. Check the name and Git status.",
     err_dirty_worktree: "Commit or stash local changes before switching branches.",
     err_branch_switch_failed: "Could not switch branches. Check Git status and try again.",
     err_no_active_branch: "This project has no tracked branch yet.",
@@ -733,6 +740,10 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickNoBranches: "\u6CA1\u6709\u672C\u5730\u5206\u652F",
     branchFetchAria: "\u91CD\u65B0\u83B7\u53D6\u672C\u5730\u5206\u652F",
     branchFetchHint: "\u91CD\u65B0\u4ECE\u672C\u5730\u4ED3\u5E93\u8BFB\u53D6\u5206\u652F\u5217\u8868\u3002",
+    branchNew: "\u65B0\u5EFA\u5206\u652F",
+    branchNewPlaceholder: "\u5206\u652F\u540D\u79F0",
+    branchNewCreate: "\u521B\u5EFA",
+    branchCreated: "\u5DF2\u521B\u5EFA\u5206\u652F {branch}\u3002",
     quickAccountsTitle: "Git \u8D26\u53F7",
     quickAccountsEmpty: "\u8FD8\u6CA1\u6709\u8D26\u53F7\u3002",
     accountSelectHint: "\u52FE\u9009\u8981\u63A8\u9001\u7684\u8D26\u53F7\uFF0C\u5E76\u4E3A\u6BCF\u4E2A\u8D26\u53F7\u9009\u62E9\u4ED3\u5E93\u3002",
@@ -778,6 +789,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     err_git_operation: "\u8BF7\u5148\u5B8C\u6210\u6B63\u5728\u8FDB\u884C\u7684 Git \u64CD\u4F5C\u3002",
     err_branch_mismatch: "\u88AB\u8DDF\u8E2A\u7684\u5206\u652F\u5F53\u524D\u6CA1\u6709\u68C0\u51FA\u3002",
     err_branch_not_found: "\u8BE5\u672C\u5730\u5206\u652F\u5DF2\u4E0D\u5B58\u5728\u3002",
+    err_branch_exists: "\u8BE5\u672C\u5730\u5206\u652F\u5DF2\u5B58\u5728\u3002",
+    err_branch_create_failed: "\u65E0\u6CD5\u521B\u5EFA\u5206\u652F\uFF0C\u8BF7\u68C0\u67E5\u5206\u652F\u540D\u79F0\u548C Git \u72B6\u6001\u3002",
     err_dirty_worktree: "\u5207\u6362\u5206\u652F\u524D\u8BF7\u5148\u63D0\u4EA4\u6216\u6682\u5B58\u672C\u5730\u6539\u52A8\u3002",
     err_branch_switch_failed: "\u65E0\u6CD5\u5207\u6362\u5206\u652F\uFF0C\u8BF7\u68C0\u67E5 Git \u72B6\u6001\u540E\u91CD\u8BD5\u3002",
     err_no_active_branch: "\u6B64\u9879\u76EE\u8FD8\u6CA1\u6709\u8DDF\u8E2A\u5206\u652F\u3002",
@@ -3669,6 +3682,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const [loadingBranches, setLoadingBranches] = useState(true);
     const [fetchingBranches, setFetchingBranches] = useState(false);
     const [notice, setNotice] = useState(null);
+    const [newBranchOpen, setNewBranchOpen] = useState(false);
+    const [newBranchName, setNewBranchName] = useState("");
     const branchRequest = useRef(0);
     useEffect(() => {
       let active = true;
@@ -3715,6 +3730,21 @@ var __AUTO_GIT_EXPORT__ = (() => {
       setNotice(null);
       await run("switchBranch", { projectId, branch: nextBranch });
     };
+    const closeNewBranch = () => {
+      setNewBranchOpen(false);
+      setNewBranchName("");
+    };
+    const createBranch = async () => {
+      const name = newBranchName.trim();
+      if (!name || !projectId || typeof run !== "function" || working) return;
+      setNotice(null);
+      const result = await run("createBranch", { projectId, branch: name });
+      if (!result) return;
+      const listed = await run("listBranches", { projectId });
+      if (listed && Array.isArray(listed.branches)) setBranches(listed.branches);
+      closeNewBranch();
+      setNotice({ kind: "ok", text: t("branchCreated").replace("{branch}", name) });
+    };
     return h(
       ModalShell,
       {
@@ -3741,16 +3771,31 @@ var __AUTO_GIT_EXPORT__ = (() => {
           title: t("quickBranch"),
           className: "ag-quick-card",
           actions: h(
-            "button",
-            {
-              type: "button",
-              className: "ag-btn ag-btn-sm",
-              disabled: working || fetching,
-              title: t("branchFetchHint"),
-              "aria-label": t("branchFetchAria"),
-              onClick: () => void fetchBranches()
-            },
-            fetching ? t("fetching") : t("fetch")
+            "div",
+            { className: "ag-inline-row" },
+            h(
+              "button",
+              {
+                type: "button",
+                className: "ag-btn ag-btn-sm",
+                disabled: working,
+                "aria-expanded": newBranchOpen,
+                onClick: () => newBranchOpen ? closeNewBranch() : setNewBranchOpen(true)
+              },
+              t("branchNew")
+            ),
+            h(
+              "button",
+              {
+                type: "button",
+                className: "ag-btn ag-btn-sm",
+                disabled: working || fetching,
+                title: t("branchFetchHint"),
+                "aria-label": t("branchFetchAria"),
+                onClick: () => void fetchBranches()
+              },
+              fetching ? t("fetching") : t("fetch")
+            )
           )
         },
         h(
@@ -3769,6 +3814,45 @@ var __AUTO_GIT_EXPORT__ = (() => {
             !activeBranch ? h("option", { value: "" }, t("notOnBranch")) : null,
             options.length > 0 ? options.map((branch) => h("option", { key: branch, value: branch }, branch)) : h("option", { value: activeBranch || "" }, loadingBranches ? t("quickLoadingBranches") : t("quickNoBranches"))
           ),
+          newBranchOpen ? h(
+            "form",
+            {
+              className: "ag-inline-row",
+              onSubmit: (event) => {
+                event?.preventDefault?.();
+                void createBranch();
+              }
+            },
+            h("input", {
+              id: "ag-quick-new-branch",
+              className: "ag-input",
+              style: { flex: 1, minWidth: "140px" },
+              type: "text",
+              autoComplete: "off",
+              spellCheck: false,
+              maxLength: 200,
+              placeholder: t("branchNewPlaceholder"),
+              "aria-label": t("branchNewPlaceholder"),
+              value: newBranchName,
+              disabled: working,
+              autoFocus: true,
+              onChange: (event) => setNewBranchName(String(event?.target?.value ?? ""))
+            }),
+            h(
+              "button",
+              {
+                type: "submit",
+                className: "ag-btn ag-btn-sm ag-btn-primary",
+                disabled: working || !newBranchName.trim()
+              },
+              t("branchNewCreate")
+            ),
+            h(
+              "button",
+              { type: "button", className: "ag-btn ag-btn-sm", disabled: working, onClick: closeNewBranch },
+              t("cancel")
+            )
+          ) : null,
           !loadingBranches && branches.length > 0 ? h("p", { className: "ag-hint" }, t("quickBranchHint")) : null,
           currentBranch && currentBranch !== activeBranch ? h("p", { className: "ag-hint" }, `${t("currentBranch")}: ${currentBranch}`) : null
         )

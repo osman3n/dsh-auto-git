@@ -1234,6 +1234,39 @@ export class AutoGitService {
     return this.getState({ projectId: project.id, sessionId: payload?.sessionId })
   }
 
+  async createBranch(payload: any): Promise<AutoGitState> {
+    const project = this.findProject(requiredText(payload?.projectId, 'projectId'))
+    const branch = requiredText(payload?.branch, 'branch', 200)
+    if (!normalizeBranch(branch)) throw fail('invalid_branch', 'Invalid branch name')
+    if (this.busy.has(project.id)) throw fail('busy', 'Wait for the running Auto Git task to finish')
+    const [branches, info] = await Promise.all([listLocalBranches(project.root), headInfo(project.root)])
+    if (branches.includes(branch)) throw fail('branch_exists', 'A local branch with that name already exists')
+    if (!info.head) throw fail('no_head', 'Create the first commit before creating a branch')
+    const operation = await gitOperationInProgress(project.root)
+    if (operation) throw fail('git_operation', `Finish the in-progress ${operation} operation first`)
+    // Creating a branch here is an explicit user action, so it starts from the
+    // current commit. Uncommitted work stays with the user and is never moved.
+    const status = await runGit(project.root, ['status', '--porcelain=v1', '-z', '--untracked-files=all'], {
+      allowFail: true,
+      timeoutMs: 30_000,
+    })
+    if (status.code !== 0) throw fail('branch_create_failed', 'Could not inspect the working tree')
+    if (status.stdout.length > 0) {
+      throw fail('dirty_worktree', 'Commit or stash local changes before creating a branch')
+    }
+    const created = await runGit(project.root, ['switch', '-c', branch], { allowFail: true, timeoutMs: 30_000 })
+    if (created.code !== 0) {
+      const detail = created.stderr.trim().slice(0, 500)
+      throw fail('branch_create_failed', detail || 'Could not create the branch')
+    }
+    this.store.mutate((state) => {
+      const current = state.projects.find((item) => item.id === project.id)!
+      current.activeBranch = branch
+    })
+    await this.store.save()
+    return this.getState({ projectId: project.id, sessionId: payload?.sessionId })
+  }
+
   async removeProject(payload: any): Promise<AutoGitState> {
     const project = this.findProject(requiredText(payload?.projectId, 'projectId'))
     if (this.busy.has(project.id)) throw fail('busy', 'Wait for the running Auto Git task to finish')

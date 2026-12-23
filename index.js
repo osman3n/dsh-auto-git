@@ -13,6 +13,35 @@ function emptyState() {
 function asArray(value) {
   return Array.isArray(value) ? value : [];
 }
+function rootKey(root) {
+  const resolved = path.resolve(root);
+  return process.platform === "win32" ? resolved.toLowerCase() : resolved;
+}
+function mergeProjects(projects) {
+  const merged = [];
+  const index = /* @__PURE__ */ new Map();
+  for (const project of projects) {
+    const key = rootKey(project.root);
+    const at = index.get(key);
+    if (at === void 0) {
+      index.set(key, merged.length);
+      merged.push(project);
+      continue;
+    }
+    const kept = merged[at];
+    kept.enabled = kept.enabled || project.enabled;
+    kept.autoCommit = kept.autoCommit || project.autoCommit;
+    kept.autoPush = kept.autoPush || project.autoPush;
+    kept.activeBranch = kept.activeBranch ?? project.activeBranch;
+    if (kept.accountIds || project.accountIds) {
+      kept.accountIds = [.../* @__PURE__ */ new Set([...kept.accountIds ?? [], ...project.accountIds ?? []])];
+    }
+    for (const target of project.targets) {
+      if (!kept.targets.some((item) => item.id === target.id)) kept.targets.push(target);
+    }
+  }
+  return merged;
+}
 function sanitizeState(input) {
   const state = emptyState();
   if (!input || typeof input !== "object") return state;
@@ -33,7 +62,7 @@ function sanitizeState(input) {
     credentialId: a.credentialId,
     ...a.origin === "local" ? { origin: "local" } : {}
   }));
-  state.projects = asArray(input.projects).filter((p) => p && typeof p.id === "string" && typeof p.root === "string").map((p) => ({
+  state.projects = mergeProjects(asArray(input.projects).filter((p) => p && typeof p.id === "string" && typeof p.root === "string").map((p) => ({
     id: p.id,
     root: p.root,
     enabled: p.enabled === true,
@@ -68,8 +97,14 @@ function sanitizeState(input) {
       ...t.lastPushedCommit ? { lastPushedCommit: t.lastPushedCommit } : {},
       ...t.lastError ? { lastError: t.lastError } : {}
     }))
-  }));
-  state.dismissedRoots = asArray(input.dismissedRoots).filter((root) => typeof root === "string" && root);
+  })));
+  const seenRoots = /* @__PURE__ */ new Set();
+  state.dismissedRoots = asArray(input.dismissedRoots).filter((root) => typeof root === "string" && Boolean(root)).filter((root) => {
+    const key = rootKey(root);
+    if (seenRoots.has(key)) return false;
+    seenRoots.add(key);
+    return true;
+  });
   return state;
 }
 async function atomicWrite(file, text) {
@@ -107,11 +142,19 @@ var Store = class {
   }
   async load() {
     await mkdir(this.dir, { recursive: true });
-    this.state = await this.readJson(this.stateFile, (raw) => sanitizeState(raw));
+    let savedProjects = -1;
+    this.state = await this.readJson(this.stateFile, (raw) => {
+      if (raw && Array.isArray(raw.projects)) savedProjects = raw.projects.length;
+      return sanitizeState(raw);
+    });
     this.history = await this.readJson(
       this.historyFile,
       (raw) => Array.isArray(raw) ? raw.filter((r) => r && typeof r.id === "string").slice(0, 500) : []
     );
+    if (savedProjects > this.state.projects.length) {
+      this.markDirty();
+      await this.save();
+    }
   }
   async readJson(file, map) {
     if (!existsSync(file)) return map(file === this.stateFile ? emptyState() : []);
@@ -2353,6 +2396,36 @@ var AutoGitService = class {
     await this.store.save();
     return this.getState({ projectId: project.id, sessionId: payload?.sessionId });
   }
+  async createBranch(payload) {
+    const project = this.findProject(requiredText(payload?.projectId, "projectId"));
+    const branch = requiredText(payload?.branch, "branch", 200);
+    if (!normalizeBranch(branch)) throw fail("invalid_branch", "Invalid branch name");
+    if (this.busy.has(project.id)) throw fail("busy", "Wait for the running Auto Git task to finish");
+    const [branches, info] = await Promise.all([listLocalBranches(project.root), headInfo(project.root)]);
+    if (branches.includes(branch)) throw fail("branch_exists", "A local branch with that name already exists");
+    if (!info.head) throw fail("no_head", "Create the first commit before creating a branch");
+    const operation = await gitOperationInProgress(project.root);
+    if (operation) throw fail("git_operation", `Finish the in-progress ${operation} operation first`);
+    const status = await runGit(project.root, ["status", "--porcelain=v1", "-z", "--untracked-files=all"], {
+      allowFail: true,
+      timeoutMs: 3e4
+    });
+    if (status.code !== 0) throw fail("branch_create_failed", "Could not inspect the working tree");
+    if (status.stdout.length > 0) {
+      throw fail("dirty_worktree", "Commit or stash local changes before creating a branch");
+    }
+    const created = await runGit(project.root, ["switch", "-c", branch], { allowFail: true, timeoutMs: 3e4 });
+    if (created.code !== 0) {
+      const detail = created.stderr.trim().slice(0, 500);
+      throw fail("branch_create_failed", detail || "Could not create the branch");
+    }
+    this.store.mutate((state) => {
+      const current = state.projects.find((item) => item.id === project.id);
+      current.activeBranch = branch;
+    });
+    await this.store.save();
+    return this.getState({ projectId: project.id, sessionId: payload?.sessionId });
+  }
   async removeProject(payload) {
     const project = this.findProject(requiredText(payload?.projectId, "projectId"));
     if (this.busy.has(project.id)) throw fail("busy", "Wait for the running Auto Git task to finish");
@@ -3232,6 +3305,7 @@ var REMOTE_METHODS = [
   "bindCurrentBranch",
   "listBranches",
   "switchBranch",
+  "createBranch",
   "removeProject",
   "adoptProject",
   "setupRepository",

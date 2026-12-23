@@ -7,10 +7,46 @@ function emptyState(): PluginState {
 }
 
 // Imported as a value-only type at runtime; kept here to avoid a cycle.
-import type { PluginState, HistoryRecord } from './types'
+import type { PluginState, HistoryRecord, Project } from './types'
 
 function asArray<T>(value: unknown): T[] {
   return Array.isArray(value) ? (value as T[]) : []
+}
+
+function rootKey(root: string): string {
+  const resolved = path.resolve(root)
+  return process.platform === 'win32' ? resolved.toLowerCase() : resolved
+}
+
+/**
+ * Collapse entries saved for the same folder. A reload during startup could
+ * leave two project rows for one root; the first id stays canonical because
+ * history refers to it, while targets and settings from the copies are kept.
+ */
+function mergeProjects(projects: Project[]): Project[] {
+  const merged: Project[] = []
+  const index = new Map<string, number>()
+  for (const project of projects) {
+    const key = rootKey(project.root)
+    const at = index.get(key)
+    if (at === undefined) {
+      index.set(key, merged.length)
+      merged.push(project)
+      continue
+    }
+    const kept = merged[at]
+    kept.enabled = kept.enabled || project.enabled
+    kept.autoCommit = kept.autoCommit || project.autoCommit
+    kept.autoPush = kept.autoPush || project.autoPush
+    kept.activeBranch = kept.activeBranch ?? project.activeBranch
+    if (kept.accountIds || project.accountIds) {
+      kept.accountIds = [...new Set([...(kept.accountIds ?? []), ...(project.accountIds ?? [])])]
+    }
+    for (const target of project.targets) {
+      if (!kept.targets.some((item) => item.id === target.id)) kept.targets.push(target)
+    }
+  }
+  return merged
 }
 
 function sanitizeState(input: any): PluginState {
@@ -37,7 +73,7 @@ function sanitizeState(input: any): PluginState {
       credentialId: a.credentialId,
       ...(a.origin === 'local' ? { origin: 'local' as const } : {}),
     }))
-  state.projects = asArray<any>(input.projects)
+  state.projects = mergeProjects(asArray<any>(input.projects)
     .filter((p) => p && typeof p.id === 'string' && typeof p.root === 'string')
     .map((p) => ({
       id: p.id,
@@ -80,8 +116,16 @@ function sanitizeState(input: any): PluginState {
           ...(t.lastPushedCommit ? { lastPushedCommit: t.lastPushedCommit } : {}),
           ...(t.lastError ? { lastError: t.lastError } : {}),
         })),
-    }))
-  state.dismissedRoots = asArray<any>(input.dismissedRoots).filter((root) => typeof root === 'string' && root)
+    })))
+  const seenRoots = new Set<string>()
+  state.dismissedRoots = asArray<any>(input.dismissedRoots)
+    .filter((root): root is string => typeof root === 'string' && Boolean(root))
+    .filter((root) => {
+      const key = rootKey(root)
+      if (seenRoots.has(key)) return false
+      seenRoots.add(key)
+      return true
+    })
   return state
 }
 
@@ -124,12 +168,21 @@ export class Store {
 
   async load(): Promise<void> {
     await mkdir(this.dir, { recursive: true })
-    this.state = await this.readJson(this.stateFile, (raw) => sanitizeState(raw))
+    let savedProjects = -1
+    this.state = await this.readJson(this.stateFile, (raw) => {
+      if (raw && Array.isArray(raw.projects)) savedProjects = raw.projects.length
+      return sanitizeState(raw)
+    })
     this.history = await this.readJson(this.historyFile, (raw) =>
       Array.isArray(raw)
         ? (raw as HistoryRecord[]).filter((r) => r && typeof r.id === 'string').slice(0, 500)
         : [],
     )
+    if (savedProjects > this.state.projects.length) {
+      // Persist the merge so the duplicate rows cannot come back on next load.
+      this.markDirty()
+      await this.save()
+    }
   }
 
   private async readJson<T>(file: string, map: (raw: any) => T): Promise<T> {
