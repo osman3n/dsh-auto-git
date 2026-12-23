@@ -2069,6 +2069,10 @@ var AutoGitService = class {
     )) {
       throw fail("target_exists", "That repository is already a target of this project");
     }
+    const visibility = payload?.visibility ?? "private";
+    if (visibility !== "private" && visibility !== "public") {
+      throw fail("invalid_visibility", "Visibility must be private or public");
+    }
     const target = {
       id: randomId("t"),
       accountId: account.id,
@@ -2076,7 +2080,7 @@ var AutoGitService = class {
       fullName: `${account.username}/${name2}`,
       repoUrl: "",
       autoPush: payload?.autoPush === true,
-      create: { enabled: true, name: name2, status: "pending" }
+      create: { enabled: true, name: name2, status: "pending", visibility }
     };
     this.store.mutate((state) => {
       const targetProject = state.projects.find((item) => item.id === project.id);
@@ -2229,6 +2233,10 @@ var AutoGitService = class {
           "Repository name may contain letters, digits, dot, underscore and hyphen only (max 80 characters, no .git suffix)"
         );
       }
+      const visibility = payload?.visibility ?? "private";
+      if (visibility !== "private" && visibility !== "public") {
+        throw fail("invalid_visibility", "Visibility must be private or public");
+      }
       additions.push({
         id: randomId("t"),
         accountId: account.id,
@@ -2236,7 +2244,7 @@ var AutoGitService = class {
         fullName: `${account.username}/${createName}`,
         repoUrl: "",
         autoPush: true,
-        create: { enabled: true, name: createName, status: "pending" }
+        create: { enabled: true, name: createName, status: "pending", visibility }
       });
     } else if (fullName) {
       const token = await this.readToken(account);
@@ -2263,12 +2271,14 @@ var AutoGitService = class {
     );
     const fresh = [];
     const enableIds = [];
+    const pendingVisibility = /* @__PURE__ */ new Map();
     for (const addition of additions) {
       const key = this.targetKey(account.id, addition);
       if (fresh.some((target) => this.targetKey(account.id, target) === key)) continue;
       const existingId = existingIds.get(key);
       if (existingId) {
         if (!enableIds.includes(existingId)) enableIds.push(existingId);
+        if (addition.create?.visibility) pendingVisibility.set(existingId, addition.create.visibility);
         continue;
       }
       fresh.push(addition);
@@ -2276,7 +2286,11 @@ var AutoGitService = class {
     this.store.mutate((state) => {
       const current = state.projects.find((item) => item.id === project.id);
       for (const target of current.targets) {
-        if (enableIds.includes(target.id)) target.autoPush = true;
+        if (enableIds.includes(target.id)) {
+          target.autoPush = true;
+          const wanted = pendingVisibility.get(target.id);
+          if (wanted && target.create?.status === "pending") target.create.visibility = wanted;
+        }
       }
       current.targets.push(...fresh);
       if (current.accountIds) {

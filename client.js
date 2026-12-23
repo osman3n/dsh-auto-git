@@ -271,9 +271,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
     addAccountButton: "Verify and add account",
     addingAccount: "Verifying account\u2026",
     accountAdded: "Account added.",
-    accountTokenHelp_github: "Use a token that can push repositories. To create private repositories automatically, it also needs permission to create repositories (Administration: write for fine-grained tokens, or repo scope for classic tokens).",
-    accountTokenHelp_gitlab: "Use a personal access token with the api scope so Auto Git can push and, if selected, create a private project.",
-    accountTokenHelp_gitea: "Use a token with repository read and write access. Creating a private repository also needs repository creation rights.",
+    accountTokenHelp_github: "Use a token that can push repositories. To create repositories automatically, it also needs permission to create repositories (Administration: write for fine-grained tokens, or repo scope for classic tokens).",
+    accountTokenHelp_gitlab: "Use a personal access token with the api scope so Auto Git can push and, if selected, create a project.",
+    accountTokenHelp_gitea: "Use a token with repository read and write access. Creating a repository also needs repository creation rights.",
     accountTokenHelp_generic: "Use a username and an HTTPS token or password that can push to your existing repositories. Generic hosts cannot list or create repositories.",
     accountDelete: "Delete account",
     accountDeleteConfirm: "Delete this account and all of its targets? Saved settings will be removed; repositories on the Git host are untouched.",
@@ -286,8 +286,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     targetsEmpty: "No push targets yet. Add a repository below.",
     autoPushTarget: "Auto-push",
     manualPushTag: "Manual",
-    targetPendingRepo: "Private repo will be created on the first push",
-    targetCreatedRepo: "Private repo created",
+    targetPendingRepo: "Repo will be created on first push",
+    targetCreatedRepo: "Repo created",
     targetCreatedPushPending: "Repo created; first push pending",
     targetLink: "Open repository",
     targetLastPushed: "Last pushed commit: ",
@@ -329,14 +329,15 @@ var __AUTO_GIT_EXPORT__ = (() => {
     repoPrivate: "Private",
     repoPublic: "Public",
     addSelected: "Add selected repositories",
-    createTitle: "Create a new private repository on first push",
-    createHintGitHub: "Creates a private repository on GitHub when the first push happens. Your token needs permission to create repositories.",
-    createHintGitLab: "Creates a private project on GitLab when the first push happens. Your token needs the api scope.",
-    createHintGitea: "Creates a private repository on Gitea when the first push happens. Your token needs repository creation rights.",
+    createTitle: "Create a repository on first push",
+    createHintGitHub: "Creates the repository on first push. Token needs permission to create repositories.",
+    createHintGitLab: "Creates the project on first push. Token needs the api scope.",
+    createHintGitea: "Creates the repository on first push. Token needs repository creation rights.",
     createRepoName: "Repository name",
     createRepoNameHint: "Letters, digits, dot, underscore and hyphen; no .git suffix.",
-    createButton: "Add create-on-first-push target",
+    createButton: "Create repo",
     createTargetAdded: "Private repo will be created on first push.",
+    createPublicTargetAdded: "Public repo will be created on first push.",
     creatingTarget: "Saving target\u2026",
     activityTitle: "Recent activity",
     activityDesc: "Commit history for this project, including skipped turns and manual pushes. Up to 500 records are kept locally.",
@@ -393,7 +394,6 @@ var __AUTO_GIT_EXPORT__ = (() => {
     destinationExisting: "Repositories",
     destinationUseRepo: "Use",
     destinationRefreshRepos: "Refresh",
-    destinationCreatePrivate: "Create private repo",
     destinationUseUrls: "Use",
     destinationChosen: "Repository added.",
     destinationNeedBranch: "Track a local branch first.",
@@ -409,7 +409,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickReposNone: "No matches.",
     quickAddSelected: "Add selected",
     quickCreateNew: "Create new",
-    quickCreateButton: "Create private repo",
+    quickCreateButton: "Create repo",
     quickHint: "Quick control for this chat\u2019s project. Changes never appear in the conversation.",
     quickNoProject: "Open a chat in a Git repository to use Auto Git.",
     quickNotGit: "This chat\u2019s folder is not a Git repository.",
@@ -621,9 +621,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
     addAccountButton: "\u9A8C\u8BC1\u5E76\u6DFB\u52A0\u8D26\u53F7",
     addingAccount: "\u6B63\u5728\u9A8C\u8BC1\u8D26\u53F7\u2026",
     accountAdded: "\u8D26\u53F7\u5DF2\u6DFB\u52A0\u3002",
-    accountTokenHelp_github: "\u4EE4\u724C\u9700\u8981\u80FD\u63A8\u9001\u4ED3\u5E93\u3002\u82E5\u8981\u81EA\u52A8\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93\uFF0C\u8FD8\u9700\u8981\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\uFF08\u7EC6\u7C92\u5EA6\u4EE4\u724C\u7684 Administration: write\uFF0C\u6216\u7ECF\u5178\u4EE4\u724C\u7684 repo \u8303\u56F4\uFF09\u3002",
-    accountTokenHelp_gitlab: "\u8BF7\u4F7F\u7528\u5E26 api \u8303\u56F4\u7684\u4E2A\u4EBA\u8BBF\u95EE\u4EE4\u724C\uFF0CAuto Git \u624D\u80FD\u63A8\u9001\uFF0C\u5E76\u5728\u9700\u8981\u65F6\u521B\u5EFA\u79C1\u6709\u9879\u76EE\u3002",
-    accountTokenHelp_gitea: "\u8BF7\u4F7F\u7528\u5177\u6709\u4ED3\u5E93\u8BFB\u5199\u6743\u9650\u7684\u4EE4\u724C\uFF1B\u81EA\u52A8\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93\u8FD8\u9700\u8981\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\u3002",
+    accountTokenHelp_github: "\u4EE4\u724C\u9700\u8981\u80FD\u63A8\u9001\u4ED3\u5E93\u3002\u82E5\u8981\u81EA\u52A8\u521B\u5EFA\u4ED3\u5E93\uFF0C\u8FD8\u9700\u8981\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\uFF08\u7EC6\u7C92\u5EA6\u4EE4\u724C\u7684 Administration: write\uFF0C\u6216\u7ECF\u5178\u4EE4\u724C\u7684 repo \u8303\u56F4\uFF09\u3002",
+    accountTokenHelp_gitlab: "\u8BF7\u4F7F\u7528\u5E26 api \u8303\u56F4\u7684\u4E2A\u4EBA\u8BBF\u95EE\u4EE4\u724C\uFF0CAuto Git \u624D\u80FD\u63A8\u9001\uFF0C\u5E76\u5728\u9700\u8981\u65F6\u521B\u5EFA\u9879\u76EE\u3002",
+    accountTokenHelp_gitea: "\u8BF7\u4F7F\u7528\u5177\u6709\u4ED3\u5E93\u8BFB\u5199\u6743\u9650\u7684\u4EE4\u724C\uFF1B\u521B\u5EFA\u4ED3\u5E93\u8FD8\u9700\u8981\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\u3002",
     accountTokenHelp_generic: "\u586B\u5199\u7528\u6237\u540D\uFF0C\u4EE5\u53CA\u53EF\u63A8\u9001\u73B0\u6709\u4ED3\u5E93\u7684 HTTPS \u4EE4\u724C\u6216\u5BC6\u7801\u3002\u901A\u7528\u4E3B\u673A\u4E0D\u652F\u6301\u5217\u51FA\u6216\u521B\u5EFA\u4ED3\u5E93\u3002",
     accountDelete: "\u5220\u9664\u8D26\u53F7",
     accountDeleteConfirm: "\u5220\u9664\u8FD9\u4E2A\u8D26\u53F7\u53CA\u5176\u6240\u6709\u76EE\u6807\uFF1F\u53EA\u4F1A\u79FB\u9664\u672C\u5730\u914D\u7F6E\uFF0CGit \u4E3B\u673A\u4E0A\u7684\u4ED3\u5E93\u4E0D\u4F1A\u88AB\u6539\u52A8\u3002",
@@ -636,8 +636,8 @@ var __AUTO_GIT_EXPORT__ = (() => {
     targetsEmpty: "\u8FD8\u6CA1\u6709\u63A8\u9001\u76EE\u6807\uFF0C\u8BF7\u5728\u4E0B\u65B9\u6DFB\u52A0\u4ED3\u5E93\u3002",
     autoPushTarget: "\u81EA\u52A8\u63A8\u9001",
     manualPushTag: "\u624B\u52A8",
-    targetPendingRepo: "\u9996\u6B21\u63A8\u9001\u65F6\u4F1A\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93",
-    targetCreatedRepo: "\u79C1\u6709\u4ED3\u5E93\u5DF2\u521B\u5EFA",
+    targetPendingRepo: "\u9996\u6B21\u63A8\u9001\u65F6\u521B\u5EFA\u4ED3\u5E93",
+    targetCreatedRepo: "\u4ED3\u5E93\u5DF2\u521B\u5EFA",
     targetCreatedPushPending: "\u4ED3\u5E93\u5DF2\u521B\u5EFA\uFF0C\u7B49\u5F85\u9996\u6B21\u63A8\u9001",
     targetLink: "\u6253\u5F00\u4ED3\u5E93",
     targetLastPushed: "\u4E0A\u6B21\u63A8\u9001\u7684\u63D0\u4EA4\uFF1A",
@@ -679,14 +679,15 @@ var __AUTO_GIT_EXPORT__ = (() => {
     repoPrivate: "\u79C1\u6709",
     repoPublic: "\u516C\u5F00",
     addSelected: "\u6DFB\u52A0\u6240\u9009\u4ED3\u5E93",
-    createTitle: "\u9996\u6B21\u63A8\u9001\u65F6\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93",
-    createHintGitHub: "\u9996\u6B21\u63A8\u9001\u65F6\u5728 GitHub \u521B\u5EFA\u79C1\u6709\u4ED3\u5E93\u3002\u4EE4\u724C\u9700\u8981\u5177\u5907\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\u3002",
-    createHintGitLab: "\u9996\u6B21\u63A8\u9001\u65F6\u5728 GitLab \u521B\u5EFA\u79C1\u6709\u9879\u76EE\u3002\u4EE4\u724C\u9700\u8981 api \u8303\u56F4\u3002",
-    createHintGitea: "\u9996\u6B21\u63A8\u9001\u65F6\u5728 Gitea \u521B\u5EFA\u79C1\u6709\u4ED3\u5E93\u3002\u4EE4\u724C\u9700\u8981\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\u3002",
+    createTitle: "\u9996\u6B21\u63A8\u9001\u65F6\u521B\u5EFA\u4ED3\u5E93",
+    createHintGitHub: "\u9996\u6B21\u63A8\u9001\u65F6\u5728 GitHub \u521B\u5EFA\u4ED3\u5E93\u3002\u4EE4\u724C\u9700\u8981\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\u3002",
+    createHintGitLab: "\u9996\u6B21\u63A8\u9001\u65F6\u5728 GitLab \u521B\u5EFA\u9879\u76EE\u3002\u4EE4\u724C\u9700\u8981 api \u8303\u56F4\u3002",
+    createHintGitea: "\u9996\u6B21\u63A8\u9001\u65F6\u5728 Gitea \u521B\u5EFA\u4ED3\u5E93\u3002\u4EE4\u724C\u9700\u8981\u521B\u5EFA\u4ED3\u5E93\u7684\u6743\u9650\u3002",
     createRepoName: "\u4ED3\u5E93\u540D\u79F0",
     createRepoNameHint: "\u53EA\u80FD\u4F7F\u7528\u5B57\u6BCD\u3001\u6570\u5B57\u3001\u70B9\u3001\u4E0B\u5212\u7EBF\u548C\u8FDE\u5B57\u7B26\uFF0C\u4E0D\u8981\u5E26 .git \u540E\u7F00\u3002",
-    createButton: "\u6DFB\u52A0\u201C\u9996\u6B21\u63A8\u9001\u521B\u5EFA\u4ED3\u5E93\u201D\u76EE\u6807",
+    createButton: "\u521B\u5EFA\u4ED3\u5E93",
     createTargetAdded: "\u9996\u6B21\u63A8\u9001\u65F6\u4F1A\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93\u3002",
+    createPublicTargetAdded: "\u9996\u6B21\u63A8\u9001\u65F6\u4F1A\u521B\u5EFA\u516C\u5F00\u4ED3\u5E93\u3002",
     creatingTarget: "\u6B63\u5728\u4FDD\u5B58\u76EE\u6807\u2026",
     activityTitle: "\u6700\u8FD1\u6D3B\u52A8",
     activityDesc: "\u6B64\u9879\u76EE\u7684\u63D0\u4EA4\u5386\u53F2\uFF0C\u5305\u62EC\u8DF3\u8FC7\u5224\u65AD\u7684\u56DE\u5408\u548C\u624B\u52A8\u63A8\u9001\u3002\u672C\u5730\u6700\u591A\u4FDD\u7559 500 \u6761\u8BB0\u5F55\u3002",
@@ -743,7 +744,6 @@ var __AUTO_GIT_EXPORT__ = (() => {
     destinationExisting: "\u4ED3\u5E93",
     destinationUseRepo: "\u4F7F\u7528",
     destinationRefreshRepos: "\u5237\u65B0",
-    destinationCreatePrivate: "\u65B0\u5EFA\u79C1\u6709\u4ED3\u5E93",
     destinationUseUrls: "\u4F7F\u7528",
     destinationChosen: "\u5DF2\u6DFB\u52A0\u4ED3\u5E93\u3002",
     destinationNeedBranch: "\u8BF7\u5148\u8DDF\u8E2A\u672C\u5730\u5206\u652F\u3002",
@@ -759,7 +759,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
     quickReposNone: "\u6CA1\u6709\u5339\u914D\u7684\u4ED3\u5E93\u3002",
     quickAddSelected: "\u6DFB\u52A0\u6240\u9009",
     quickCreateNew: "\u65B0\u5EFA\u4ED3\u5E93",
-    quickCreateButton: "\u521B\u5EFA\u79C1\u6709\u4ED3\u5E93",
+    quickCreateButton: "\u521B\u5EFA\u4ED3\u5E93",
     quickHint: "\u5F53\u524D\u5BF9\u8BDD\u9879\u76EE\u7684\u5FEB\u6377\u63A7\u5236\u3002\u8FD9\u91CC\u7684\u6539\u52A8\u6C38\u8FDC\u4E0D\u4F1A\u51FA\u73B0\u5728\u5BF9\u8BDD\u4E2D\u3002",
     quickNoProject: "\u5728 Git \u4ED3\u5E93\u4E2D\u6253\u5F00\u4E00\u4E2A\u5BF9\u8BDD\u540E\u5373\u53EF\u4F7F\u7528 Auto Git\u3002",
     quickNotGit: "\u5F53\u524D\u5BF9\u8BDD\u6240\u5728\u6587\u4EF6\u5939\u4E0D\u662F Git \u4ED3\u5E93\u3002",
@@ -2531,6 +2531,33 @@ var __AUTO_GIT_EXPORT__ = (() => {
     gitlab: "createHintGitLab",
     gitea: "createHintGitea"
   };
+  function VisibilityPicker(props) {
+    const { id, value, onChange, t, disabled } = props;
+    return h(
+      "fieldset",
+      { className: "ag-fieldset" },
+      h("legend", { className: "ag-field-label" }, t("repoVisibility")),
+      h(
+        "div",
+        { className: "ag-visibility-grid", role: "radiogroup", "aria-label": t("repoVisibility") },
+        ...["private", "public"].map(
+          (option) => h(
+            "label",
+            { key: option, className: `ag-visibility-option${value === option ? " ag-visibility-selected" : ""}` },
+            h("input", {
+              type: "radio",
+              name: `ag-${id}-visibility`,
+              value: option,
+              checked: value === option,
+              disabled,
+              onChange: () => onChange(option)
+            }),
+            h("span", null, h("strong", null, t(option === "private" ? "repoPrivate" : "repoPublic")))
+          )
+        )
+      )
+    );
+  }
   function PushResultRow(props) {
     const { result, t } = props;
     const tone = result.status === "synced" ? "success" : result.status === "failed" || result.status === "not_ready" ? "error" : "warn";
@@ -2572,12 +2599,14 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const [picked, setPicked] = useState([]);
     const [genericText, setGenericText] = useState("");
     const [createName, setCreateName] = useState("");
+    const [createVisibility, setCreateVisibility] = useState("private");
     const [connectAccountId, setConnectAccountId] = useState(null);
     const [connectRepos, setConnectRepos] = useState([]);
     const [connectReposLoaded, setConnectReposLoaded] = useState(false);
     const [connectFilter, setConnectFilter] = useState("");
     const [connectGenericText, setConnectGenericText] = useState("");
     const [connectCreateName, setConnectCreateName] = useState("");
+    const [connectVisibility, setConnectVisibility] = useState("private");
     const [confirmTargetId, setConfirmTargetId] = useState(null);
     const [selectedTargets, setSelectedTargets] = useState([]);
     const [pushResults, setPushResults] = useState([]);
@@ -2625,6 +2654,7 @@ var __AUTO_GIT_EXPORT__ = (() => {
       setConnectFilter("");
       setConnectGenericText("");
       setConnectCreateName(basename(selected?.root));
+      setConnectVisibility("private");
     }, [connectAccountId]);
     if (!project) {
       return h(
@@ -2719,12 +2749,13 @@ var __AUTO_GIT_EXPORT__ = (() => {
     const connectTrimmedName = connectCreateName.trim();
     const connectNameValid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(connectTrimmedName) && !/\.git$/i.test(connectTrimmedName);
     const connectCreateAvailable = Boolean(connectAccount && connectAccount.platform !== "generic" && project.activeBranch);
-    const pickNewPrivateRepo = async () => {
+    const pickNewRepo = async () => {
       if (working || !connectAccount || !projectId || !connectCreateAvailable || !connectNameValid) return;
       const res = await run("chooseDestination", {
         projectId,
         accountId: connectAccount.id,
-        createName: connectTrimmedName
+        createName: connectTrimmedName,
+        visibility: connectVisibility
       });
       destinationChosen(res);
     };
@@ -2769,11 +2800,12 @@ var __AUTO_GIT_EXPORT__ = (() => {
       const res = await run("addCreateTarget", {
         projectId,
         accountId: targetAccount.id,
-        name: trimmedCreateName
+        name: trimmedCreateName,
+        visibility: createVisibility
       });
       if (res) {
         if (compact) setShowTargetForm(false);
-        setNotice({ kind: "ok", text: t("createTargetAdded") });
+        setNotice({ kind: "ok", text: t(createVisibility === "public" ? "createPublicTargetAdded" : "createTargetAdded") });
       }
     };
     const targetIds = (project.targets || []).map((target) => target.id);
@@ -2933,6 +2965,13 @@ var __AUTO_GIT_EXPORT__ = (() => {
           })
         ),
         connectTrimmedName && !connectNameValid ? h("div", { className: "ag-inline-error" }, t("err_invalid_name")) : null,
+        h(VisibilityPicker, {
+          id: "connect",
+          value: connectVisibility,
+          onChange: setConnectVisibility,
+          t,
+          disabled: working
+        }),
         !project.activeBranch ? h("p", { className: "ag-hint" }, t("destinationNeedBranch")) : null,
         h(
           "div",
@@ -2943,9 +2982,9 @@ var __AUTO_GIT_EXPORT__ = (() => {
               type: "button",
               className: "ag-btn ag-btn-primary",
               disabled: working || !connectCreateAvailable || !connectNameValid,
-              onClick: () => void pickNewPrivateRepo()
+              onClick: () => void pickNewRepo()
             },
-            working === "chooseDestination" ? t("creatingTarget") : t("destinationCreatePrivate")
+            working === "chooseDestination" ? t("creatingTarget") : t("quickCreateButton")
           )
         )
       )
@@ -3580,6 +3619,13 @@ var __AUTO_GIT_EXPORT__ = (() => {
           compact ? null : h("p", { className: "ag-hint" }, t("createRepoNameHint"))
         ),
         createName.trim() && !createNameValid ? h("div", { className: "ag-inline-error" }, t("err_invalid_name")) : null,
+        h(VisibilityPicker, {
+          id: "create",
+          value: createVisibility,
+          onChange: setCreateVisibility,
+          t,
+          disabled: working
+        }),
         h(
           "div",
           { className: "ag-inline-row" },

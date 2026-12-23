@@ -421,14 +421,29 @@ test('chooseDestination: ticking an account picks its repository as an auto-push
   assert.equal(project.targets.filter((target) => target.fullName === 'osman3n/existing-repo').length, 1)
   assert.equal(project.targets.find((target) => target.id === existing.id).autoPush, true)
 
-  // 2. New private repository: nothing is created yet; it is created on first push.
+  // 2. New repository: nothing is created yet; it is created on first push. Private by default.
   state = await svc.chooseDestination({ projectId, accountId: githubId, createName: 'fresh-project', sessionId: 's1' })
   project = projectOf(state)
   const created = project.targets.find((target) => target.fullName === 'osman3n/fresh-project')
   assert.ok(created)
   assert.equal(created.autoPush, true)
-  assert.deepEqual(created.create, { enabled: true, name: 'fresh-project', status: 'pending' })
+  assert.deepEqual(created.create, { enabled: true, name: 'fresh-project', status: 'pending', visibility: 'private' })
   assert.equal(project.targets.filter((target) => target.accountId === githubId).length, 2)
+
+  // 2b. Public is allowed, and re-picking the same pending name flips its visibility.
+  await assert.rejects(
+    () => svc.chooseDestination({ projectId, accountId: githubId, createName: 'public-project', visibility: 'secret' }),
+    (error) => error.code === 'invalid_visibility',
+  )
+  state = await svc.chooseDestination({ projectId, accountId: githubId, createName: 'public-project', visibility: 'public', sessionId: 's1' })
+  project = projectOf(state)
+  const publicCreated = project.targets.find((target) => target.fullName === 'osman3n/public-project')
+  assert.ok(publicCreated)
+  assert.equal(publicCreated.create.visibility, 'public')
+  state = await svc.chooseDestination({ projectId, accountId: githubId, createName: 'fresh-project', visibility: 'public', sessionId: 's1' })
+  project = projectOf(state)
+  assert.equal(project.targets.filter((target) => target.fullName === 'osman3n/fresh-project').length, 1)
+  assert.equal(project.targets.find((target) => target.fullName === 'osman3n/fresh-project').create.visibility, 'public')
 
   // 3. A generic account: explicit HTTPS remotes are added and the account joins the selection.
   state = await svc.addAccount({
@@ -463,6 +478,35 @@ test('chooseDestination: ticking an account picks its repository as an auto-push
     () => svc.pushNow({ projectId, targetIds: [existing.id] }),
     (error) => error.code === 'account_not_selected',
   )
+})
+
+test('addCreateTarget: wizard targets keep the chosen visibility', async (t) => {
+  const env = await setup(t)
+  const { svc, projectId } = env
+  const projectOf = (value) => value.projects.find((project) => project.id === projectId)
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = async (input) => {
+    const url = typeof input === 'string' ? input : input.url
+    if (url === 'https://api.github.com/user') return jsonResponse(200, { login: 'osman3n', name: 'Osman' })
+    throw new Error(`Unexpected request ${url}`)
+  }
+  t.after(() => {
+    globalThis.fetch = originalFetch
+  })
+  let state = await svc.addAccount({ platform: 'github', label: 'GitHub work', username: '', token: 'gh-token', sessionId: 's1' })
+  const githubId = state.accounts.find((account) => account.label === 'GitHub work').id
+
+  await assert.rejects(
+    () => svc.addCreateTarget({ projectId, accountId: githubId, name: 'bad-visibility', visibility: 'secret' }),
+    (error) => error.code === 'invalid_visibility',
+  )
+  state = await svc.addCreateTarget({ projectId, accountId: githubId, name: 'wizard-default' })
+  let project = projectOf(state)
+  assert.equal(project.targets.find((target) => target.create?.name === 'wizard-default').create.visibility, 'private')
+  state = await svc.addCreateTarget({ projectId, accountId: githubId, name: 'wizard-public', visibility: 'public' })
+  project = projectOf(state)
+  assert.equal(project.targets.find((target) => target.create?.name === 'wizard-public').create.visibility, 'public')
+  assert.equal(project.targets.find((target) => target.create?.name === 'wizard-public').autoPush, false)
 })
 
 test('stored account selection is sanitised against existing accounts', async (t) => {

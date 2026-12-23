@@ -928,6 +928,10 @@ export class AutoGitService {
     ) {
       throw fail('target_exists', 'That repository is already a target of this project')
     }
+    const visibility = payload?.visibility ?? 'private'
+    if (visibility !== 'private' && visibility !== 'public') {
+      throw fail('invalid_visibility', 'Visibility must be private or public')
+    }
     const target: Target = {
       id: randomId('t'),
       accountId: account.id,
@@ -935,7 +939,7 @@ export class AutoGitService {
       fullName: `${account.username}/${name}`,
       repoUrl: '',
       autoPush: payload?.autoPush === true,
-      create: { enabled: true, name, status: 'pending' },
+      create: { enabled: true, name, status: 'pending', visibility },
     }
     this.store.mutate((state) => {
       const targetProject = state.projects.find((item) => item.id === project.id)!
@@ -1098,6 +1102,10 @@ export class AutoGitService {
           'Repository name may contain letters, digits, dot, underscore and hyphen only (max 80 characters, no .git suffix)',
         )
       }
+      const visibility = payload?.visibility ?? 'private'
+      if (visibility !== 'private' && visibility !== 'public') {
+        throw fail('invalid_visibility', 'Visibility must be private or public')
+      }
       additions.push({
         id: randomId('t'),
         accountId: account.id,
@@ -1105,7 +1113,7 @@ export class AutoGitService {
         fullName: `${account.username}/${createName}`,
         repoUrl: '',
         autoPush: true,
-        create: { enabled: true, name: createName, status: 'pending' },
+        create: { enabled: true, name: createName, status: 'pending', visibility },
       })
     } else if (fullName) {
       const token = await this.readToken(account)
@@ -1137,12 +1145,14 @@ export class AutoGitService {
     )
     const fresh: Target[] = []
     const enableIds: string[] = []
+    const pendingVisibility = new Map<string, 'private' | 'public'>()
     for (const addition of additions) {
       const key = this.targetKey(account.id, addition)
       if (fresh.some((target) => this.targetKey(account.id, target) === key)) continue
       const existingId = existingIds.get(key)
       if (existingId) {
         if (!enableIds.includes(existingId)) enableIds.push(existingId)
+        if (addition.create?.visibility) pendingVisibility.set(existingId, addition.create.visibility)
         continue
       }
       fresh.push(addition)
@@ -1150,7 +1160,11 @@ export class AutoGitService {
     this.store.mutate((state) => {
       const current = state.projects.find((item) => item.id === project.id)!
       for (const target of current.targets) {
-        if (enableIds.includes(target.id)) target.autoPush = true
+        if (enableIds.includes(target.id)) {
+          target.autoPush = true
+          const wanted = pendingVisibility.get(target.id)
+          if (wanted && target.create?.status === 'pending') target.create.visibility = wanted
+        }
       }
       current.targets.push(...fresh)
       if (current.accountIds) {

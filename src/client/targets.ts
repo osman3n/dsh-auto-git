@@ -23,6 +23,34 @@ const CREATE_HINTS: Record<string, string> = {
   gitea: 'createHintGitea',
 }
 
+function VisibilityPicker(props: any) {
+  const { id, value, onChange, t, disabled } = props
+  return h(
+    'fieldset',
+    { className: 'ag-fieldset' },
+    h('legend', { className: 'ag-field-label' }, t('repoVisibility')),
+    h(
+      'div',
+      { className: 'ag-visibility-grid', role: 'radiogroup', 'aria-label': t('repoVisibility') },
+      ...(['private', 'public'] as const).map((option) =>
+        h(
+          'label',
+          { key: option, className: `ag-visibility-option${value === option ? ' ag-visibility-selected' : ''}` },
+          h('input', {
+            type: 'radio',
+            name: `ag-${id}-visibility`,
+            value: option,
+            checked: value === option,
+            disabled,
+            onChange: () => onChange(option),
+          }),
+          h('span', null, h('strong', null, t(option === 'private' ? 'repoPrivate' : 'repoPublic'))),
+        ),
+      ),
+    ),
+  )
+}
+
 function PushResultRow(props: any) {
   const { result, t } = props
   const tone = result.status === 'synced' ? 'success' : result.status === 'failed' || result.status === 'not_ready' ? 'error' : 'warn'
@@ -74,6 +102,7 @@ export function TargetsSection(props: any) {
   const [picked, setPicked] = useState<string[]>([])
   const [genericText, setGenericText] = useState('')
   const [createName, setCreateName] = useState('')
+  const [createVisibility, setCreateVisibility] = useState<'private' | 'public'>('private')
 
   // Account destination picker (opened when an account is ticked)
   const [connectAccountId, setConnectAccountId] = useState<string | null>(null)
@@ -82,6 +111,7 @@ export function TargetsSection(props: any) {
   const [connectFilter, setConnectFilter] = useState('')
   const [connectGenericText, setConnectGenericText] = useState('')
   const [connectCreateName, setConnectCreateName] = useState('')
+  const [connectVisibility, setConnectVisibility] = useState<'private' | 'public'>('private')
 
   // Targets / manual push
   const [confirmTargetId, setConfirmTargetId] = useState<string | null>(null)
@@ -140,6 +170,7 @@ export function TargetsSection(props: any) {
     setConnectFilter('')
     setConnectGenericText('')
     setConnectCreateName(basename(selected?.root))
+    setConnectVisibility('private')
   }, [connectAccountId])
 
   if (!project) {
@@ -250,12 +281,13 @@ export function TargetsSection(props: any) {
   const connectNameValid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/.test(connectTrimmedName) && !/\.git$/i.test(connectTrimmedName)
   const connectCreateAvailable = Boolean(connectAccount && connectAccount.platform !== 'generic' && project.activeBranch)
 
-  const pickNewPrivateRepo = async () => {
+  const pickNewRepo = async () => {
     if (working || !connectAccount || !projectId || !connectCreateAvailable || !connectNameValid) return
     const res = await run('chooseDestination', {
       projectId,
       accountId: connectAccount.id,
       createName: connectTrimmedName,
+      visibility: connectVisibility,
     })
     destinationChosen(res)
   }
@@ -309,10 +341,11 @@ export function TargetsSection(props: any) {
       projectId,
       accountId: targetAccount.id,
       name: trimmedCreateName,
+      visibility: createVisibility,
     })
     if (res) {
       if (compact) setShowTargetForm(false)
-      setNotice({ kind: 'ok', text: t('createTargetAdded') })
+      setNotice({ kind: 'ok', text: t(createVisibility === 'public' ? 'createPublicTargetAdded' : 'createTargetAdded') })
     }
   }
 
@@ -494,6 +527,13 @@ export function TargetsSection(props: any) {
               connectTrimmedName && !connectNameValid
                 ? h('div', { className: 'ag-inline-error' }, t('err_invalid_name'))
                 : null,
+              h(VisibilityPicker, {
+                id: 'connect',
+                value: connectVisibility,
+                onChange: setConnectVisibility,
+                t,
+                disabled: working,
+              }),
               !project.activeBranch ? h('p', { className: 'ag-hint' }, t('destinationNeedBranch')) : null,
               h(
                 'div',
@@ -504,9 +544,9 @@ export function TargetsSection(props: any) {
                     type: 'button',
                     className: 'ag-btn ag-btn-primary',
                     disabled: working || !connectCreateAvailable || !connectNameValid,
-                    onClick: () => void pickNewPrivateRepo(),
+                    onClick: () => void pickNewRepo(),
                   },
-                  working === 'chooseDestination' ? t('creatingTarget') : t('destinationCreatePrivate'),
+                  working === 'chooseDestination' ? t('creatingTarget') : t('quickCreateButton'),
                 ),
               ),
             ),
@@ -1213,6 +1253,13 @@ export function TargetsSection(props: any) {
             createName.trim() && !createNameValid
               ? h('div', { className: 'ag-inline-error' }, t('err_invalid_name'))
               : null,
+            h(VisibilityPicker, {
+              id: 'create',
+              value: createVisibility,
+              onChange: setCreateVisibility,
+              t,
+              disabled: working,
+            }),
             h(
               'div',
               { className: 'ag-inline-row' },

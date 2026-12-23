@@ -6,6 +6,7 @@ import type {
   Platform,
   Project,
   PushResult,
+  RepoVisibility,
   Target,
 } from './types'
 
@@ -119,6 +120,8 @@ export interface CreateTargetPayload {
   accountId?: string
   name?: string
   autoPush?: boolean
+  /** Visibility of the repository created on first push. Defaults to private. */
+  visibility?: RepoVisibility
 }
 
 /** Pick where a project pushes through one of its selected accounts. */
@@ -127,8 +130,10 @@ export interface ChooseDestinationPayload {
   accountId?: string
   /** Existing repository, owner/name. */
   fullName?: string
-  /** New private repository created on first push. */
+  /** New repository created on first push. */
   createName?: string
+  /** Visibility of the new repository. Defaults to private. */
+  visibility?: RepoVisibility
   /** Explicit HTTPS remotes for a generic Git host. */
   genericUrls?: string[]
 }
